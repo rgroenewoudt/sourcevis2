@@ -1,9 +1,11 @@
 // Git log parsing. Two formats, auto-detected:
 //
 // 1. "git" — output of:
-//      git log --pretty=format:"%at|%an|%ae" --name-status --reverse
-//    i.e. per commit a `timestamp|name|email` header followed by
-//    --name-status lines (A/M/D/T/R<n>/C<n>, tab-separated).
+//      git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status
+//        --diff-merges=first-parent --reverse
+//    i.e. per commit a `hash|parents|timestamp|name|email|subject` header
+//    followed by --name-status lines (A/M/D/T/R<n>/C<n>, tab-separated).
+//    The short header `%at|%an|%ae` also works, but has no branch info.
 //
 // 2. "gource" — Gource's custom log format:
 //      timestamp|username|A/M/D|/path/to/file
@@ -12,9 +14,13 @@
 // commits with no file lines (merges) accepted. Chunked so huge logs never
 // block the UI.
 
+import { assignBranches } from './branches.js';
+
 const CHUNK_LINES = 20000;
 
 const GIT_HEADER_RE = /^(\d{6,})\|(.*)\|([^|]*)$/;      // ts | name (may contain |) | email
+// hash | parents | ts | name | email | subject (may contain |)
+const GRAPH_HEADER_RE = /^([0-9a-f]{40,64})\|([0-9a-f ]*)\|(\d+)\|([^|]*)\|([^|]*)\|(.*)$/;
 const STATUS_RE = /^([AMDT])\t(.+)$/;
 const RENAME_RE = /^R\d*\t([^\t]+)\t(.+)$/;
 const COPY_RE = /^C\d*\t[^\t]+\t(.+)$/;
@@ -71,7 +77,12 @@ function normalizePath(p) {
 /**
  * @param {string} text raw log file contents
  * @param {(fraction: number) => void} [onProgress]
- * @returns {Promise<{commits, minTime, maxTime, format, skippedLines}>}
+ * @returns {Promise<{commits, branches, minTime, maxTime, format, skippedLines}>}
+ *
+ * With the full git header, each commit also has `hash`, `parents`, `subject`
+ * and `branch` (null = main). A merge lists its diff against its first parent
+ * in `mergeChanges`, not in `changes`: the merged commits already carry those
+ * changes themselves.
  */
 export async function parseLog(text, onProgress) {
   const lines = text.split('\n');
@@ -79,6 +90,8 @@ export async function parseLog(text, onProgress) {
   const commits = [];
   let skippedLines = 0;
   let current = null; // git format: commit being assembled
+  let currentChanges = null; // where its status lines go
+  let tip = null; // last commit in the log that has parent info
 
   for (let start = 0; start < lines.length; start += CHUNK_LINES) {
     const end = Math.min(start + CHUNK_LINES, lines.length);
@@ -102,6 +115,24 @@ export async function parseLog(text, onProgress) {
       }
 
       // git format
+      const g = GRAPH_HEADER_RE.exec(line);
+      if (g) {
+        current = {
+          time: parseInt(g[3], 10),
+          authorName: g[4].trim() || 'unknown',
+          authorEmail: g[5].trim(),
+          changes: [],
+          hash: g[1],
+          parents: g[2] ? g[2].split(' ') : [],
+          subject: g[6],
+          branch: null,
+          mergeChanges: [],
+        };
+        currentChanges = current.parents.length > 1 ? current.mergeChanges : current.changes;
+        tip = current;
+        commits.push(current);
+        continue;
+      }
       const h = GIT_HEADER_RE.exec(line);
       if (h) {
         current = {
@@ -110,6 +141,7 @@ export async function parseLog(text, onProgress) {
           authorEmail: h[3].trim(),
           changes: [],
         };
+        currentChanges = current.changes;
         commits.push(current);
         continue;
       }
@@ -117,12 +149,12 @@ export async function parseLog(text, onProgress) {
       let m;
       if ((m = STATUS_RE.exec(line))) {
         const action = m[1] === 'T' ? 'M' : m[1]; // typechange -> modify
-        current.changes.push({ action, path: normalizePath(m[2]) });
+        currentChanges.push({ action, path: normalizePath(m[2]) });
       } else if ((m = RENAME_RE.exec(line))) {
-        current.changes.push({ action: 'D', path: normalizePath(m[1]) });
-        current.changes.push({ action: 'A', path: normalizePath(m[2]) });
+        currentChanges.push({ action: 'D', path: normalizePath(m[1]) });
+        currentChanges.push({ action: 'A', path: normalizePath(m[2]) });
       } else if ((m = COPY_RE.exec(line))) {
-        current.changes.push({ action: 'A', path: normalizePath(m[1]) });
+        currentChanges.push({ action: 'A', path: normalizePath(m[1]) });
       } else {
         skippedLines++;
       }
@@ -131,10 +163,12 @@ export async function parseLog(text, onProgress) {
     if (end < lines.length) await new Promise(r => setTimeout(r));
   }
 
+  const branches = tip ? assignBranches(commits.filter(c => c.hash), tip) : [];
+
   // --reverse should already give ascending order, but sort defensively (stable).
   commits.sort((a, b) => a.time - b.time);
 
   const minTime = commits.length ? commits[0].time : 0;
   const maxTime = commits.length ? commits[commits.length - 1].time : 0;
-  return { commits, minTime, maxTime, format, skippedLines };
+  return { commits, branches, minTime, maxTime, format, skippedLines };
 }

@@ -1,7 +1,7 @@
 // DOM layer: controls, HUD, legend, empty state, drag-drop, toasts.
 // Communicates upward only via the callbacks passed to initUI.
 
-const GIT_COMMAND = 'git log --pretty=format:"%at|%an|%ae" --name-status --reverse > gitlog.txt';
+const GIT_COMMAND = 'git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
 
 export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAuthorsChange }) {
   const $ = (id) => document.getElementById(id);

@@ -11,7 +11,7 @@ Zero dependencies, no build step — plain ES modules and Canvas 2D.
 1. Export your repository's history:
 
    ```
-   git log --pretty=format:"%at|%an|%ae" --name-status --reverse > gitlog.txt
+   git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
    ```
 
    To shrink the file, you can exclude commits from specific authors (e.g. bots and build-service accounts) at export time with a negative-lookahead author match:
@@ -21,12 +21,12 @@ Zero dependencies, no build step — plain ES modules and Canvas 2D.
      --pretty=format:"%at|%an|%ae" --name-status --reverse > gitlog.txt
    ```
 
-   The pattern matches against `Name <email>`, so any name or email fragment works. (Excluded authors can also be toggled later in the **Authors** panel without re-exporting.)
+   The pattern matches against `Name <email>`, so any name or email fragment works. (Excluded authors can also be toggled later in the **Authors** panel without re-exporting.) This command uses the shorter `%at|%an|%ae` header, which has no branch information: leaving out commits breaks the parent links that branches are derived from.
 
-   To start the history at a given date instead of the first commit, add `--since` (also combinable with the author filter above):
+   To start the history at a given date instead of the first commit, add `--since` (also combinable with the author filter above, using its header):
 
    ```
-   git log --since=2024-01-01 --pretty=format:"%at|%an|%ae" --name-status --reverse > gitlog.txt
+   git log --since=2024-01-01 --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
    ```
 
    Note that files created before that date will only appear in the visualization once a later commit touches them.
@@ -64,6 +64,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 |---|---|
 | `js/main.js` | Composition root, rAF loop, canvas input (zoom/pan) |
 | `js/parser.js` | Tolerant chunked parsing of both log formats |
+| `js/branches.js` | Derives branches from commit parents |
 | `js/tree.js` | Directory/file model, file lifecycle, live counters |
 | `js/layout.js` | Spring/collision physics for directories; files use deterministic orbital slots |
 | `js/sim.js` | Simulation clock, commit application, seek (forward fast-forward / backward rebuild) |
