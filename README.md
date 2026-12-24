@@ -11,22 +11,22 @@ Zero dependencies, no build step — plain ES modules and Canvas 2D.
 1. Export your repository's history:
 
    ```
-   git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
+   git log --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
    ```
 
    To shrink the file, you can exclude commits from specific authors (e.g. bots and build-service accounts) at export time with a negative-lookahead author match:
 
    ```
    git log --perl-regexp --author='^(?!.*(dependabot|renovate|build-service)).*$' \
-     --pretty=format:"%at|%an|%ae" --name-status --reverse > gitlog.txt
+     --pretty=format:"%at|%aN|%aE" --name-status --reverse > gitlog.txt
    ```
 
-   The pattern matches against `Name <email>`, so any name or email fragment works. (Excluded authors can also be toggled later in the **Authors** panel without re-exporting.) This command uses the shorter `%at|%an|%ae` header, which has no branch information: leaving out commits breaks the parent links that branches are derived from.
+   The pattern matches against `Name <email>`, so any name or email fragment works. (Excluded authors can also be toggled later in the **Authors** panel without re-exporting.) This command uses the shorter `%at|%aN|%aE` header, which has no branch information: leaving out commits breaks the parent links that branches are derived from.
 
    To start the history at a given date instead of the first commit, add `--since` (also combinable with the author filter above, using its header):
 
    ```
-   git log --since=2024-01-01 --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
+   git log --since=2024-01-01 --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
    ```
 
    Note that files created before that date will only appear in the visualization once a later commit touches them.

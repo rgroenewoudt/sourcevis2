@@ -1,11 +1,11 @@
 // Git log parsing. Two formats, auto-detected:
 //
 // 1. "git" — output of:
-//      git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status
+//      git log --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status
 //        --diff-merges=first-parent --reverse
 //    i.e. per commit a `hash|parents|timestamp|name|email|subject` header
 //    followed by --name-status lines (A/M/D/T/R<n>/C<n>, tab-separated).
-//    The short header `%at|%an|%ae` also works, but has no branch info.
+//    The short header `%at|%aN|%aE` also works, but has no branch info.
 //
 // 2. "gource" — Gource's custom log format:
 //      timestamp|username|A/M/D|/path/to/file[|colour]
