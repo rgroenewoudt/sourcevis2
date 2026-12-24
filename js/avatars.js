@@ -6,7 +6,8 @@
 const SIZE = 64;
 const MAX_CONCURRENT = 6;
 
-const cache = new Map();      // key -> HTMLCanvasElement (disc first, gravatar when loaded)
+const photos = new Map();     // key -> HTMLCanvasElement of the loaded gravatar
+const discs = new Map();      // key -> { color, canvas }; the color differs per log
 const requested = new Set();  // keys whose gravatar fetch has been started (never retry)
 const queue = [];
 let inFlight = 0;
@@ -25,7 +26,7 @@ function makeDisc(inits, color) {
   ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.fillStyle = '#0b0e14';
   ctx.font = `bold ${SIZE * 0.42}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -64,7 +65,7 @@ function queueGravatar(key, email) {
           ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2, 0, Math.PI * 2);
           ctx.clip();
           ctx.drawImage(img, 0, 0, SIZE, SIZE);
-          cache.set(key, c);
+          photos.set(key, c);
           resolve();
         };
         img.onerror = () => resolve(); // 404 / network error: keep the initials disc
@@ -79,18 +80,20 @@ function queueGravatar(key, email) {
 
 /**
  * Returns an avatar canvas for the given identity. Always returns synchronously
- * (initials disc at first); the cache entry is swapped in place once the
- * Gravatar image loads, so callers can just call this every frame.
+ * (initials disc at first) and switches to the photo once the Gravatar image
+ * loads, so callers can just call this every frame.
  */
 export function getAvatar(key, email, inits, color) {
-  let c = cache.get(key);
-  if (!c) {
-    c = makeDisc(inits, color);
-    cache.set(key, c);
-  }
   if (email && cryptoOk && !requested.has(key)) {
     requested.add(key);
     queueGravatar(key, email);
   }
-  return c;
+  const photo = photos.get(key);
+  if (photo) return photo;
+  let disc = discs.get(key);
+  if (disc?.color !== color) {
+    disc = { color, canvas: makeDisc(inits, color) };
+    discs.set(key, disc);
+  }
+  return disc.canvas;
 }

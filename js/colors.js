@@ -34,9 +34,17 @@ export function extColor(ext) {
   return `hsl(${hue} 65% 62%)`;
 }
 
-export function authorColor(name) {
-  const hue = hashString(name) % 360;
-  return `hsl(${hue} 70% 55%)`;
+const GOLDEN_ANGLE = 137.508;
+const AUTHOR_LIGHTNESS = [0.7, 0.82, 0.58];
+
+/**
+ * Color for the author at `rank`. Golden-angle hues in OKLCH plus alternating
+ * lightness keep the lowest ranks clearly different from each other.
+ */
+export function authorColor(rank) {
+  const lightness = AUTHOR_LIGHTNESS[rank % AUTHOR_LIGHTNESS.length];
+  const hue = (rank * GOLDEN_ANGLE) % 360;
+  return `oklch(${lightness} 0.14 ${hue.toFixed(1)})`;
 }
 
 export function initials(name) {

@@ -8,6 +8,7 @@ import { Tree, FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { Layout } from './layout.js';
 import { placeNewDirs } from './placement.js';
 import { BranchTrees } from './branchtrees.js';
+import { authorColor } from './colors.js';
 import { UserEntity, Beam, updateUsers, expireBeams, idleAlpha, USER_IDLE_S } from './users.js';
 
 export const FILE_FLASH_S = 1.0;
@@ -33,12 +34,24 @@ export class Sim {
     this.layout = new Layout(this.tree);
     this.branchTrees = new BranchTrees(this.tree);
     this.users = new Map();
+    this.authorColors = this.assignAuthorColors();
     this.beams = [];
     this.excluded = new Set(); // author keys whose commits are skipped
   }
 
   commitKey(commit) {
     return (commit.authorEmail || commit.authorName).toLowerCase();
+  }
+
+  /** Author key -> color, most active authors first so they differ the most. */
+  assignAuthorColors() {
+    const counts = new Map();
+    for (const commit of this.commits) {
+      const key = this.commitKey(commit);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+    return new Map(ranked.map(([key], rank) => [key, authorColor(rank)]));
   }
 
   rate() {
@@ -86,7 +99,7 @@ export class Sim {
     const key = this.commitKey(commit);
     let u = this.users.get(key);
     if (!u) {
-      u = new UserEntity(key, commit.authorName, commit.authorEmail);
+      u = new UserEntity(key, commit.authorName, commit.authorEmail, this.authorColors.get(key));
       this.users.set(key, u);
     }
     return u;

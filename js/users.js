@@ -1,7 +1,7 @@
 // Author entities and change beams. Movement and fading are wall-clock
 // driven so they look the same at every playback speed.
 
-import { authorColor, initials, hashString } from './colors.js';
+import { initials, hashString } from './colors.js';
 
 export const USER_IDLE_S = 6.0;
 const USER_ACTIVE_S = 2.0;
@@ -16,11 +16,11 @@ const DAMPING = 0.9;    // speed kept per 1/60 s
 export const HOVER_DIST = 55;  // users hover beside their target, not on top of it
 
 export class UserEntity {
-  constructor(key, name, email) {
+  constructor(key, name, email, color) {
     this.key = key;
     this.name = name;
     this.email = email;
-    this.color = authorColor(name);
+    this.color = color;
     this.initials = initials(name);
     // Stable per-user hover offset so simultaneous authors don't stack.
     const a = (hashString(key) % 628) / 100;
