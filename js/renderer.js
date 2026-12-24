@@ -10,11 +10,11 @@ import { BEAM_S, HOVER_DIST } from './users.js';
 
 const BG = '#0b0e14';
 const EDGE_STYLE = 'rgba(255,255,255,0.10)';
-const BRANCH_LABEL_COLOR = '110,168,255';
+const BRANCH_LABEL_COLOR = '#6ea8ff';
 const DYING_COLOR = '224,64,64';
 const DIR_TOUCH_LABEL_S = 4;
 const MAX_DIR_LABELS = 120;
-const DIR_LABEL_MIN_PX = 3;
+const DIR_LABEL_MIN_PX = 8;
 const CLUSTER_LABEL_MIN_PX = 18;
 const MAX_CHAIN_CHARS = 28;
 // Font size by directory level; index 0 is a branch root, deeper dirs use the last.
@@ -23,7 +23,7 @@ const AVATAR_PX = 22;
 const USER_FONT_PX = 11;
 const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
 const PULSE_GROW = 0.35;
-const USER_OUTLINE = 'rgba(11,14,20,0.85)';
+const TEXT_OUTLINE = 'rgba(11,14,20,0.85)';
 const BEAM_ALPHA = 0.7;
 
 /** Name of a dir including the dirs it is folded into, like `src/app/api`. */
@@ -237,6 +237,9 @@ export class Renderer {
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = TEXT_OUTLINE;
+    ctx.lineWidth = 3;
     let fontPx = 0;
     const drawnRects = []; // [x0, y0, x1, y1] of placed labels, larger dirs first
     for (const c of dirLabelCandidates) {
@@ -254,20 +257,19 @@ export class Renderer {
       const rect = [x0, y1 - (size + 1), x0 + w, y1];
       if (overlapsAny(rect, drawnRects) || (!isBranch && overlapsAny(rect, userRects))) continue;
       drawnRects.push(rect);
-      const base = px >= minPx ? Math.min(cluster ? 0.65 : 0.5, 0.25 + px / 150) : 0;
+      const base = px >= minPx ? Math.min(cluster ? 0.8 : 0.7, 0.45 + px / 150) : 0;
       const age = wallNow - d.touchWall;
       const touchAlpha = age < DIR_TOUCH_LABEL_S ? (1 - age / DIR_TOUCH_LABEL_S) * 0.9 : 0;
-      const alpha = Math.max(base, touchAlpha);
-      ctx.fillStyle = isBranch
-        ? `rgba(${BRANCH_LABEL_COLOR},${(0.95 * (1 - d.blend)).toFixed(3)})`
-        : `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.globalAlpha = isBranch ? 0.95 * (1 - d.blend) : Math.max(base, touchAlpha);
+      ctx.strokeText(name, sx, y1);
+      ctx.fillStyle = isBranch ? BRANCH_LABEL_COLOR : '#fff';
       ctx.fillText(name, sx, y1);
     }
+    ctx.globalAlpha = 1;
 
     // 7. Users: avatar + colored ring + name, constant screen size. The dark
     //    outline keeps them readable on top of dots, beams and labels. The most
     //    recently active author is on top.
-    ctx.lineJoin = 'round';
     ctx.font = userFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -276,7 +278,7 @@ export class Renderer {
       ctx.globalAlpha = u.alpha;
       ctx.beginPath();
       ctx.arc(sx, sy, half + 4, 0, TAU);
-      ctx.fillStyle = USER_OUTLINE;
+      ctx.fillStyle = TEXT_OUTLINE;
       ctx.fill();
       ctx.drawImage(avatar, sx - half, sy - half, half * 2, half * 2);
       ctx.beginPath();
@@ -285,7 +287,7 @@ export class Renderer {
       ctx.lineWidth = 2;
       ctx.stroke();
       if (hasName) {
-        ctx.strokeStyle = USER_OUTLINE;
+        ctx.strokeStyle = TEXT_OUTLINE;
         ctx.lineWidth = 3;
         ctx.strokeText(u.name, sx, sy + half + 5);
         ctx.fillStyle = 'rgb(235,240,248)';
