@@ -118,7 +118,8 @@ export class Sim {
       for (const path of closed.touched) touched.add(path);
       if (!silent && this.branchTrees.startMerge(closed, target, wallNow)) flights.push(closed);
     }
-    if (this.excluded.size === 0) return commit.mergeChanges;
+    // A merge from outside the log has no known authors to filter on.
+    if (this.excluded.size === 0 || branches.length === 0) return commit.mergeChanges;
     for (const path of touched) target.touched?.add(path);
     return commit.mergeChanges.filter(c => touched.has(c.path));
   }
