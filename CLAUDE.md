@@ -18,7 +18,7 @@ python -m http.server 8000
 Then open http://localhost:8000 and load a log exported with:
 
 ```
-git log --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
+git log --since=5.years --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt
 ```
 
 Gource's own custom log format is auto-detected too. This repo's own history works as a small test input. Verification is manual — load a log in the browser and watch (Playwright screenshots have been used for this; `.playwright-cli/` is gitignored).

@@ -3,7 +3,7 @@
 
 const YEAR_LABEL_PX = 32; // minimum room for one year label on the timeline
 
-const GIT_COMMAND = 'git log --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
+const GIT_COMMAND = 'git log --since=5.years --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
 
 export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowBranches, onAuthorsChange }) {
   const $ = (id) => document.getElementById(id);
