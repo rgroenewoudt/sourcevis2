@@ -200,6 +200,7 @@ function tick() {
     // clock, which freezes while paused — the frame goes fully static.
     camera.update(wallDt, sim.activeBounds(sim.animNow));
     renderer.draw(sim, sim.animNow);
+    ui.setFeed(sim.feed, sim.animNow);
     const target = pointer && dragId === null ? renderer.pick(sim, pointer.x, pointer.y) : null;
     ui.setTooltip(target, pointer?.x, pointer?.y);
 

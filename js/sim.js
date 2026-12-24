@@ -8,6 +8,7 @@ import { Tree, FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { Layout } from './layout.js';
 import { placeNewDirs } from './placement.js';
 import { BranchTrees } from './branchtrees.js';
+import { Feed } from './feed.js';
 import { authorColor } from './colors.js';
 import { UserEntity, Beam, updateUsers, expireBeams, idleAlpha, USER_IDLE_S } from './users.js';
 
@@ -37,6 +38,7 @@ export class Sim {
     this.users = new Map();
     this.authorColors = this.assignAuthorColors();
     this.beams = [];
+    this.feed = new Feed();
     this.excluded = new Set(); // author keys whose commits are skipped
   }
 
@@ -210,6 +212,7 @@ export class Sim {
     }
     if (!silent) {
       user.lastCommitWall = wallNow;
+      if (n > 0) this.feed.add(commit, user, n);
     }
     return true;
   }
@@ -253,6 +256,7 @@ export class Sim {
     this.branchTrees.updateMerging(wallNow);
     updateUsers(this.users, wallNow, animDt);
     expireBeams(this.beams, wallNow);
+    this.feed.update(wallNow);
   }
 
   /**
@@ -286,6 +290,7 @@ export class Sim {
     this.branchTrees.clearHints();
     this.simTime = targetTime;
     this.beams.length = 0;
+    this.feed.clear();
     this.ended = this.cursor >= this.commits.length && targetTime >= this.maxTime;
     if (this.ended) this.playing = false;
 

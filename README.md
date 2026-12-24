@@ -48,6 +48,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 - **Authors** opens a panel listing every author by commit count; unchecking an author skips their commits entirely — the tree is rebuilt at the current position as if those commits never existed (handy for hiding bots and build-service accounts). Authors are identified by email, so the same person may appear once per email address they committed with.
 - **Branches** (off by default) shows open branches and PRs. When off, their work only shows up in the main tree at the merge. When on, each open branch gets its own small tree beside the main tree, with only the files it touched. When the branch is merged, its tree flies into the main tree and the files land in their place there. At most 8 open branch trees are visible; other branches only show up through their merge.
 - **Heatmap** colors files by how often they changed instead of by extension, to find hotspots. A renamed file starts at 1 again, and so does a file from before the start of the log
+- The commit feed (bottom left) shows at most one commit per second, merged PRs first
 - The legend (top right) shows the top 12 live file extensions
 
 ## Notes & limitations
@@ -77,6 +78,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 | `js/placement.js` | Start positions for new directories, so physics only fine-tunes |
 | `js/sim.js` | Simulation clock, commit application, seek (forward fast-forward / backward rebuild) |
 | `js/users.js` | Author entities and beams |
+| `js/feed.js` | Picks the commits shown as text |
 | `js/camera.js` | Auto-fit camera with manual override |
 | `js/renderer.js` | Canvas 2D pipeline: batched draws, culling, label budget |
 | `js/avatars.js` | Gravatar cache with initials fallback |

@@ -217,6 +217,23 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
   }
 
+  const feedEl = $('feed');
+  const feedRows = new Map(); // feed line -> element
+  function createFeedRow({ commit, user, fileCount }) {
+    const row = document.createElement('div');
+    row.className = 'feed-line';
+    row.style.borderColor = user.color;
+    const files = `${fileCount.toLocaleString()} file${fileCount === 1 ? '' : 's'}`;
+    const subject = document.createElement('div');
+    subject.className = 'feed-subject';
+    subject.textContent = commit.subject || files;
+    const meta = document.createElement('div');
+    meta.className = 'feed-meta';
+    meta.textContent = commit.subject ? `${user.name} · ${files}` : user.name;
+    row.append(subject, meta);
+    return row;
+  }
+
   let lastLegendKey = '';
   const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -246,6 +263,23 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   return {
     toast,
     setTooltip,
+    /** Called every frame: adds and removes rows and updates their fade. */
+    setFeed(feed, wallNow) {
+      for (const [line, row] of feedRows) {
+        if (feed.lines.includes(line)) continue;
+        row.remove();
+        feedRows.delete(line);
+      }
+      for (const line of feed.lines) {
+        let row = feedRows.get(line);
+        if (!row) {
+          row = createFeedRow(line);
+          feedRows.set(line, row);
+          feedEl.appendChild(row);
+        }
+        row.style.opacity = feed.alpha(line, wallNow).toFixed(2);
+      }
+    },
     getSpeed,
     getShowBranches,
     showEmptyState(show) {
