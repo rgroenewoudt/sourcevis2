@@ -195,6 +195,7 @@ function tick() {
   prevWall = wallNow;
 
   if (sim) {
+    sim.setViewScale(camera.scale);
     sim.update(wallDt);
     // Animations (and the camera's target bounds) run on the sim's animation
     // clock, which freezes while paused — the frame goes fully static.

@@ -11,12 +11,15 @@ import { BranchTrees } from './branchtrees.js';
 import { Pace } from './pace.js';
 import { Feed } from './feed.js';
 import { authorColor } from './colors.js';
+import { findAuthorSpot } from './authorspot.js';
 import { UserEntity, Beam, updateUsers, expireBeams, idleAlpha, USER_IDLE_S } from './users.js';
 
 export const FILE_FLASH_S = 1.0;
 export const FILE_DEATH_S = 2.5;
 export const ACTIVE_WINDOW_S = 8.0;
 const MAX_COMMITS_PER_FRAME = 50;
+const AUTHOR_CLEARANCE = 20; // free distance around an author, in world units ...
+const AUTHOR_CLEARANCE_PX = 26; // ... and at least this much on screen
 const TARGET_PLAYBACK_S = 480;
 
 export class Sim {
@@ -37,6 +40,7 @@ export class Sim {
     this.showBranches = showBranches;
     this.branchTrees = new BranchTrees(this.tree, showBranches);
     this.users = new Map();
+    this.authorClearance = AUTHOR_CLEARANCE;
     this.authorColors = this.assignAuthorColors();
     this.beams = [];
     this.feed = new Feed();
@@ -121,6 +125,26 @@ export class Sim {
       this.users.set(key, u);
     }
     return u;
+  }
+
+  /** Tell the zoom level: avatars have a fixed screen size, so they need more room when zoomed out. */
+  setViewScale(scale) {
+    this.authorClearance = Math.max(AUTHOR_CLEARANCE, AUTHOR_CLEARANCE_PX / scale);
+  }
+
+  /** Give each of these authors a spot near the dirs they touched. */
+  placeUsers(users, wallNow) {
+    if (users.size === 0) return;
+    const dirs = [...this.tree.allDirs];
+    for (const { tree } of this.branchTrees.visible()) dirs.push(...tree.allDirs);
+    const active = [...this.users.values()]
+      .filter(u => u.hasPosition && wallNow - u.lastCommitWall <= USER_IDLE_S);
+    for (const user of users) {
+      const others = active.filter(u => u !== user);
+      const spot = findAuthorSpot(user, [...user.touched.keys()], dirs, others, this.authorClearance);
+      if (!user.hasPosition) active.push(user);
+      user.setTarget(spot.x, spot.y);
+    }
   }
 
   /** Every dir on screen: the main tree plus all branch trees. */
@@ -213,17 +237,11 @@ export class Sim {
     this.beams.push(...beams.values());
     placeNewDirs(tree);
     if (!user) return true;
-    let cx = 0, cy = 0;
     const n = files.length;
-    for (const file of files) {
-      this.fileWorldPos(file);
-      cx += file.x;
-      cy += file.y;
-    }
     if (n > 0) {
-      user.setTarget(cx / n, cy / n);
-    } else if (!user.hasPosition) {
-      user.setTarget(tree.root.x, tree.root.y);
+      user.touch(files.map(f => f.dir), wallNow, silent);
+    } else if (user.touched.size === 0) {
+      user.touch([tree.root], wallNow, silent);
     }
     if (!silent) {
       user.lastCommitWall = wallNow;
@@ -239,12 +257,15 @@ export class Sim {
     if (this.playing && !this.ended) {
       this.simTime += this.rate() * wallDt;
       let applied = 0;
+      const moved = new Set();
       while (
         this.cursor < this.commits.length &&
         this.commits[this.cursor].time <= this.simTime
       ) {
         const commit = this.commits[this.cursor++];
         if (!this.applyCommit(commit, wallNow)) continue; // excluded author
+        const user = this.users.get(this.commitKey(commit));
+        if (user?.lastCommitWall === wallNow) moved.add(user);
         if (++applied >= MAX_COMMITS_PER_FRAME) {
           // Dense burst: hold the clock back so playback stretches instead
           // of stuttering.
@@ -252,6 +273,7 @@ export class Sim {
           break;
         }
       }
+      this.placeUsers(moved, wallNow);
       if (this.cursor >= this.commits.length && this.simTime >= this.maxTime) {
         this.simTime = this.maxTime;
         if (this.branchTrees.merging.length === 0) {
@@ -309,26 +331,33 @@ export class Sim {
     this.ended = this.cursor >= this.commits.length && targetTime >= this.maxTime;
     if (this.ended) this.playing = false;
 
+    for (const { layout } of [this, ...this.branchTrees.visible()]) layout.relaxAll(300);
+    this.branchTrees.place(1);
+
     // Users whose last commit falls inside the idle window (in sim terms)
     // reappear at the equivalent point of their fade cycle; everyone else
     // stays hidden until their next commit.
     const rate = this.rate();
+    const shown = new Set();
     for (const u of this.users.values()) {
       u.pulse = 0;
       const elapsedSim = targetTime - u.lastCommitSimTime;
-      if (u.hasPosition && elapsedSim >= 0 && elapsedSim <= rate * USER_IDLE_S) {
+      if (u.touched.size > 0 && elapsedSim >= 0 && elapsedSim <= rate * USER_IDLE_S) {
         u.alpha = idleAlpha(elapsedSim / rate);
         u.lastCommitWall = wallNow - elapsedSim / rate;
-        u.x = u.targetX;
-        u.y = u.targetY;
-        u.vx = u.vy = 0;
+        shown.add(u);
       } else {
         u.alpha = 0;
         u.lastCommitWall = -Infinity;
+        u.touched.clear();
       }
     }
-    for (const { layout } of [this, ...this.branchTrees.visible()]) layout.relaxAll(300);
-    this.branchTrees.place(1);
+    this.placeUsers(shown, wallNow);
+    for (const u of shown) {
+      u.x = u.targetX;
+      u.y = u.targetY;
+      u.vx = u.vy = 0;
+    }
   }
 
   /**

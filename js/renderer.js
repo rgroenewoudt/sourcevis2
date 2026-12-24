@@ -6,7 +6,7 @@
 import { extColor, heatStep, HEAT_STEPS } from './colors.js';
 import { getAvatar } from './avatars.js';
 import { FILE_FLASH_S, FILE_DEATH_S } from './sim.js';
-import { BEAM_S, HOVER_DIST } from './users.js';
+import { BEAM_S } from './users.js';
 
 const BG = '#0b0e14';
 // Edge look by the level of the child dir; deeper dirs use the last.
@@ -34,7 +34,6 @@ const MAX_CHAIN_CHARS = 28;
 const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
 const AVATAR_PX = 22;
 const USER_FONT_PX = 11;
-const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
 const PULSE_GROW = 0.35;
 const TEXT_OUTLINE = 'rgba(11,14,20,0.85)';
 const PICK_PX = 6; // how close the pointer must be to a dot
@@ -180,11 +179,6 @@ export class Renderer {
       ctx.stroke(edgePaths[i]);
     });
 
-    // Extra hover distance, in world units per unit of the user's own offset.
-    const hover = Math.max(0, MIN_HOVER_PX / (HOVER_DIST * s) - 1);
-    const userX = (u) => u.x + u.offsetX * hover;
-    const userY = (u) => u.y + u.offsetY * hover;
-
     // 2. Beams: a curve in the author color per touched dir, wider for more
     //    files, faint at the author and fading with age.
     ctx.lineCap = 'round';
@@ -193,8 +187,7 @@ export class Renderer {
       const p = age / BEAM_S;
       if (p >= 1) continue;
       const grow = Math.min(1, p / 0.3);
-      const ux = userX(b.user);
-      const uy = userY(b.user);
+      const { x: ux, y: uy } = b.user;
       const dx = b.dir.x - ux, dy = b.dir.y - uy;
       // First `grow` part of the quadratic curve from the author to the dir.
       const cx = ux + (dx / 2 - dy * BEAM_BEND) * grow;
@@ -293,7 +286,7 @@ export class Renderer {
     const shown = [];
     for (const u of sim.users.values()) {
       if (u.alpha < 0.02) continue;
-      const [sx, sy] = cam.worldToScreen(userX(u), userY(u));
+      const [sx, sy] = cam.worldToScreen(u.x, u.y);
       if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
       shown.push({ u, sx, sy, half: AVATAR_PX / 2 * (1 + PULSE_GROW * u.pulse), hasName: false });
     }

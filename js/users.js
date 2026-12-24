@@ -13,7 +13,8 @@ export const BEAM_S = 0.45;
 
 const APPROACH = 4.0;   // steering acceleration factor
 const DAMPING = 0.9;    // speed kept per 1/60 s
-export const HOVER_DIST = 55;  // users hover beside their target, not on top of it
+const SPAWN_DIST = 165;  // new authors fly in from this far
+const RECENT_S = 2.0;    // dirs touched this recently still count for the author's spot
 
 export class UserEntity {
   constructor(key, name, email, color) {
@@ -23,10 +24,8 @@ export class UserEntity {
     this.color = color;
     this.beamTailColor = withAlpha(color, 0.1);
     this.initials = initials(name);
-    // Stable per-user hover offset so simultaneous authors don't stack.
-    const a = (hashString(key) % 628) / 100;
-    this.offsetX = Math.cos(a) * HOVER_DIST;
-    this.offsetY = Math.sin(a) * HOVER_DIST;
+    this.phase = (hashString(key) % 628) / 100; // 0..2π, stable per author
+    this.touched = new Map(); // dir -> animation time of the last touch
     this.x = 0;
     this.y = 0;
     this.vx = 0;
@@ -40,13 +39,21 @@ export class UserEntity {
     this.lastCommitSimTime = -Infinity;
   }
 
-  setTarget(cx, cy) {
-    this.targetX = cx + this.offsetX;
-    this.targetY = cy + this.offsetY;
+  /** Remember the dirs of a commit; `fresh` drops those of earlier commits. */
+  touch(dirs, wallNow, fresh) {
+    for (const [dir, wall] of this.touched) {
+      if (fresh || wallNow - wall > RECENT_S) this.touched.delete(dir);
+    }
+    for (const dir of dirs) this.touched.set(dir, wallNow);
+  }
+
+  setTarget(x, y) {
+    this.targetX = x;
+    this.targetY = y;
     if (!this.hasPosition) {
       // First appearance: spawn a bit further out and fly in.
-      this.x = this.targetX + this.offsetX * 3;
-      this.y = this.targetY + this.offsetY * 3;
+      this.x = x + Math.cos(this.phase) * SPAWN_DIST;
+      this.y = y + Math.sin(this.phase) * SPAWN_DIST;
       this.hasPosition = true;
     }
   }

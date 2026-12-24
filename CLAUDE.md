@@ -78,3 +78,5 @@ Only directories participate in physics (js/layout.js); files sit on determinist
 ### Authors
 
 Author identity key is `(email || name).toLowerCase()` — used consistently in `Sim.commitKey`, the UI author list, and avatar caching. Avatars (Gravatar SHA-256, initials-disc fallback) are cached in `avatars.js` and survive the user-map reset that happens on rebuild.
+
+`authorspot.js` picks where an author hovers: central to the touched dirs, clear of dirs, edges and other authors. An author keeps their spot while it is good enough. The spot depends on earlier spots and the zoom level, so unlike the tree it is not the same after a seek.
