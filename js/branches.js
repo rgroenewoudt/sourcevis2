@@ -7,11 +7,8 @@ const MERGE_NAME_RES = [
   /^Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'/,
   /^Merge pull request #\d+ from [^/\s]+\/(\S+)/,
   /^Merge pull request \d+ from (\S+)/,
+  /^Merged (PR \d+)/,
 ];
-
-// Azure DevOps puts the PR title in the subject, not the source branch.
-const AZURE_PR_RE = /^Merged PR (\d+)(?:: *(.*))?/;
-const MAX_SLUG_LENGTH = 40;
 
 const MERGE_INTO_RE = / into '?([^'\s]+)'?$/;
 const TRUNK_RE = /^(?:main|master)$/;
@@ -25,29 +22,11 @@ function isPull(name, subject) {
   return TRUNK_RE.test(name) || MERGE_INTO_RE.exec(subject)?.[1] === name;
 }
 
-/** Lowercase, dash-separated form of a title, cut off at a whole word. */
-function slugify(title) {
-  const slug = title
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-|-$/g, '');
-  if (slug.length <= MAX_SLUG_LENGTH) return slug;
-  const end = slug.lastIndexOf('-', MAX_SLUG_LENGTH);
-  return slug.slice(0, end > 0 ? end : MAX_SLUG_LENGTH);
-}
-
 /** Branch name from a merge commit subject, or null when it has none. */
 export function branchNameFromSubject(subject) {
   for (const re of MERGE_NAME_RES) {
     const m = re.exec(subject);
     if (m) return m[1];
-  }
-  const pr = AZURE_PR_RE.exec(subject);
-  if (pr) {
-    const slug = slugify(pr[2] ?? '');
-    return slug ? `${pr[1]}-${slug}` : `PR ${pr[1]}`;
   }
   return null;
 }
