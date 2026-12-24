@@ -98,17 +98,9 @@ html, body {
 }
 #controls button:hover, #controls select:hover { background: rgba(255, 255, 255, 0.12); }
 #btn-play { min-width: 38px; font-size: 14px; }
-#btn-follow.active {
+#btn-follow.active, #show-branches[aria-pressed=true] {
   background: rgba(80, 140, 255, 0.25);
   border-color: rgba(80, 140, 255, 0.6);
-}
-#branches-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  cursor: pointer;
-  user-select: none;
 }
 #controls input[type=checkbox] {
   appearance: none;

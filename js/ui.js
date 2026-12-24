@@ -98,7 +98,11 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   const getSpeed = () => parseFloat(speedSelect.value);
   speedSelect.addEventListener('change', () => onSpeed(getSpeed()));
   btnFollow.addEventListener('click', onFollow);
-  showBranches.addEventListener('change', () => onShowBranches(showBranches.checked));
+  const getShowBranches = () => showBranches.getAttribute('aria-pressed') === 'true';
+  showBranches.addEventListener('click', () => {
+    showBranches.setAttribute('aria-pressed', String(!getShowBranches()));
+    onShowBranches(getShowBranches());
+  });
   btnLoad.addEventListener('click', () => fileInput.click());
 
   let seekDragging = false;
@@ -156,7 +160,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   return {
     toast,
     getSpeed,
-    getShowBranches: () => showBranches.checked,
+    getShowBranches,
     showEmptyState(show) {
       emptyState.classList.toggle('hidden', !show);
       controls.classList.toggle('hidden', show);
