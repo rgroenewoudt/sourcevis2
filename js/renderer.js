@@ -17,7 +17,7 @@ const MAX_DIR_LABELS = 120;
 const DIR_LABEL_MIN_PX = 3;
 const CLUSTER_LABEL_MIN_PX = 18;
 // Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
-const DIR_FONT_PX = [16, 16, 13, 11, 10, 9];
+const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
 const AVATAR_PX = 15;
 const BEAM_ALPHA = 0.7;
 

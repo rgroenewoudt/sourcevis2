@@ -16,6 +16,7 @@ const SLOT_ORDER = [0, 4, 2, 6, 1, 5, 3, 7]; // fill opposite sides first
 const SLOT_HALF_ANGLE_SIN = Math.sin(Math.PI / SLOTS);
 const GAP = 60;
 const MAX_MERGING = 8;
+const MAX_LABEL_CHARS = 40;
 const MERGE_HOLD_S = 0.5; // stand still first, so short-lived branches are seen
 const MERGE_FLY_S = 1.5;
 const FOLLOW = 2.5; // how fast a tree follows its slot as the main tree grows
@@ -35,6 +36,12 @@ function blendDir(dir, to, exact, k) {
     const match = exact ? to.dirs.get(child.name) : undefined;
     blendDir(child, match ?? to, match !== undefined, k);
   }
+}
+
+function shortLabel(name) {
+  const chars = [...name];
+  if (chars.length <= MAX_LABEL_CHARS) return name;
+  return chars.slice(0, MAX_LABEL_CHARS - 1).join('').trimEnd() + '…';
 }
 
 export class BranchTrees {
@@ -65,7 +72,7 @@ export class BranchTrees {
         const hints = this.posHints?.get(branch) ?? null;
         e.slot = slot;
         e.tree = new Tree(hints);
-        e.tree.root.name = branch.name || 'branch';
+        e.tree.root.name = shortLabel(branch.name || 'branch');
         e.layout = new Layout(e.tree);
         this.slots[slot] = e;
         const at = hints?.get('') ?? this.slotPosition(e);

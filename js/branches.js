@@ -7,7 +7,7 @@ const MERGE_NAME_RES = [
   /^Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'/,
   /^Merge pull request #\d+ from [^/\s]+\/(\S+)/,
   /^Merge pull request \d+ from (\S+)/,
-  /^Merged (PR \d+)/,
+  /^Merged (PR \d+(?:: .*\S)?)/,
 ];
 
 const MERGE_INTO_RE = / into '?([^'\s]+)'?$/;
