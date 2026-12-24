@@ -259,6 +259,9 @@ export class Sim {
       this.applyCommit(this.commits[this.cursor], wallNow, true);
       this.cursor++;
     }
+    // Hints only fit this rebuild; dirs created later are placed normally.
+    this.tree.posHints = null;
+    this.branchTrees.clearHints();
     this.simTime = targetTime;
     this.beams.length = 0;
     this.ended = this.cursor >= this.commits.length && targetTime >= this.maxTime;

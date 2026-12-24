@@ -167,6 +167,12 @@ export class BranchTrees {
     return all;
   }
 
+  /** Forget the hints once a rebuild is done. */
+  clearHints() {
+    this.posHints = null;
+    for (const { tree } of this.visible()) tree.posHints = null;
+  }
+
   /**
    * Root position for a slot: outside the main tree's AABB, and far enough out
    * that the branch tree stays within its own slice of the circle.
