@@ -8,6 +8,7 @@ export const USER_FADE_S = 3.0;
 export const BEAM_S = 0.45;
 
 const APPROACH = 4.0;   // steering acceleration factor
+const DAMPING = 0.9;    // speed kept per 1/60 s
 const HOVER_DIST = 55;  // users hover beside their target, not on top of it
 
 export class UserEntity {
@@ -55,6 +56,7 @@ export class Beam {
 }
 
 export function updateUsers(users, wallNow, dt) {
+  const damping = DAMPING ** (dt * 60);
   for (const u of users.values()) {
     const idle = wallNow - u.lastCommitWall;
     if (idle < USER_IDLE_S) {
@@ -65,8 +67,8 @@ export function updateUsers(users, wallNow, dt) {
     if (u.alpha <= 0) continue;
     u.vx += (u.targetX - u.x) * APPROACH * dt;
     u.vy += (u.targetY - u.y) * APPROACH * dt;
-    u.vx *= 0.9;
-    u.vy *= 0.9;
+    u.vx *= damping;
+    u.vy *= damping;
     u.x += u.vx * dt;
     u.y += u.vy * dt;
   }
