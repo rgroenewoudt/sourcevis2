@@ -9,6 +9,13 @@ const YEAR_LABEL_PX = 32; // minimum room for one year label on the timeline
 
 const GIT_COMMAND = 'git log --since=5.years --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
 
+/** Files in a dir and everything below it. */
+function countFiles(dir) {
+  let count = dir.files.size;
+  for (const child of dir.dirs.values()) count += countFiles(child);
+  return count;
+}
+
 export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowBranches, onAuthorsChange }) {
   const $ = (id) => document.getElementById(id);
   const emptyState = $('empty-state');
@@ -218,7 +225,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
       detail = [`${c.authorName} · ${dateFmt.format(new Date(c.time * 1000))}`, c.subject].filter(Boolean).join('\n');
     } else {
       title = dir.path || dir.title || '/';
-      detail = `${dir.files.size.toLocaleString()} files · ${dir.dirs.size.toLocaleString()} subdirectories`;
+      detail = `${countFiles(dir).toLocaleString()} files`;
     }
     if (tooltipTitle.textContent !== title) tooltipTitle.textContent = title;
     if (tooltipDetail.textContent !== detail) tooltipDetail.textContent = detail;
