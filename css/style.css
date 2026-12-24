@@ -99,6 +99,15 @@ html, body {
   background: rgba(80, 140, 255, 0.25);
   border-color: rgba(80, 140, 255, 0.6);
 }
+#branches-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+#branches-toggle input { accent-color: #6ea8ff; cursor: pointer; }
 #timeline {
   flex: 1;
   min-width: 0;

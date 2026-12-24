@@ -5,7 +5,7 @@ const YEAR_LABEL_PX = 32; // minimum room for one year label on the timeline
 
 const GIT_COMMAND = 'git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
 
-export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAuthorsChange }) {
+export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowBranches, onAuthorsChange }) {
   const $ = (id) => document.getElementById(id);
   const emptyState = $('empty-state');
   const fileInput = $('file-input');
@@ -20,6 +20,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
   const timeline = $('timeline');
   const yearTicks = $('year-ticks');
   const btnFollow = $('btn-follow');
+  const showBranches = $('show-branches');
   const btnAuthors = $('btn-authors');
   const authorsPanel = $('authors-panel');
   const authorsList = $('authors-list');
@@ -97,6 +98,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
   const getSpeed = () => parseFloat(speedSelect.value);
   speedSelect.addEventListener('change', () => onSpeed(getSpeed()));
   btnFollow.addEventListener('click', onFollow);
+  showBranches.addEventListener('change', () => onShowBranches(showBranches.checked));
   btnLoad.addEventListener('click', () => fileInput.click());
 
   let seekDragging = false;
@@ -154,6 +156,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
   return {
     toast,
     getSpeed,
+    getShowBranches: () => showBranches.checked,
     showEmptyState(show) {
       emptyState.classList.toggle('hidden', !show);
       controls.classList.toggle('hidden', show);

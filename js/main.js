@@ -42,6 +42,9 @@ const ui = initUI({
     camera.follow();
     ui.setFollowMode(true);
   },
+  onShowBranches(show) {
+    if (sim) sim.setShowBranches(show);
+  },
   onAuthorsChange(excludedKeys) {
     if (!sim) return;
     // Debounced: each change rebuilds the tree at the current position.
@@ -67,7 +70,7 @@ async function loadFile(file) {
       ui.toast('No commits found — is this the output of the git log command above?');
       return;
     }
-    sim = new Sim(parsed.commits);
+    sim = new Sim(parsed.commits, ui.getShowBranches());
     sim.setSpeed(ui.getSpeed());
     const authorMap = new Map();
     for (const c of parsed.commits) {

@@ -2,7 +2,8 @@
 // A branch tree holds only the files the branch touched. It opens at the
 // branch's first commit and closes when the branch is merged. The number of
 // visible trees is capped; a branch that opens while all slots are taken stays
-// hidden and only shows up through its merge.
+// hidden and only shows up through its merge. With `show` off, every branch is
+// hidden.
 //
 // A merged tree gives up its slot at once and then flies into the tree it was
 // merged into. That flight is animation only: it never decides which branches
@@ -47,11 +48,13 @@ function shortLabel(name) {
 export class BranchTrees {
   /**
    * @param {Tree} mainTree
+   * @param {boolean} show
    * @param {Map<object, Map<string, {x: number, y: number, extraDist: number}>>} [posHints]
    * previous dir positions per branch, see `positions()`
    */
-  constructor(mainTree, posHints = null) {
+  constructor(mainTree, show, posHints = null) {
     this.mainTree = mainTree;
+    this.show = show;
     this.posHints = posHints;
     this.open = new Map(); // branch -> entry; `tree` is null when hidden
     this.closed = new Set();
@@ -84,6 +87,7 @@ export class BranchTrees {
   }
 
   takeSlot() {
+    if (!this.show) return -1;
     for (let i = 0; i < SLOTS; i++) {
       const n = (this.nextSlot + i) % SLOTS;
       if (this.slots[SLOT_ORDER[n]]) continue;

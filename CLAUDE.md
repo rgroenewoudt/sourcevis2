@@ -67,7 +67,7 @@ Only directories participate in physics (js/layout.js); files sit on determinist
 
 ### Branches
 
-`branches.js` derives branches from commit parents: main is the first-parent chain from the tip. `Sim.tree` is main only; `BranchTrees` holds a `Tree` + `Layout` per open branch, so use `sim.allDirs()` for anything on screen.
+`branches.js` derives branches from commit parents: main is the first-parent chain from the tip. `Sim.tree` is main only; `BranchTrees` holds a `Tree` + `Layout` per open branch (only when `Sim.showBranches` is on; otherwise every branch is hidden), so use `sim.allDirs()` for anything on screen.
 
 - A branch commit changes only its branch tree. Main gets the work at the merge, from `commit.mergeChanges` (diff against first parent).
 - `pull` branches (merges of `main`/`master`, or of a branch into itself) have no tree; their commits go straight to the parent branch.

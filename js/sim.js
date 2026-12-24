@@ -18,7 +18,7 @@ const MAX_COMMITS_PER_FRAME = 50;
 const TARGET_PLAYBACK_S = 480;
 
 export class Sim {
-  constructor(commits) {
+  constructor(commits, showBranches = false) {
     this.commits = commits;
     this.minTime = commits.length ? commits[0].time : 0;
     this.maxTime = commits.length ? commits[commits.length - 1].time : 0;
@@ -32,7 +32,8 @@ export class Sim {
     this.ended = false;
     this.tree = new Tree();
     this.layout = new Layout(this.tree);
-    this.branchTrees = new BranchTrees(this.tree);
+    this.showBranches = showBranches;
+    this.branchTrees = new BranchTrees(this.tree, showBranches);
     this.users = new Map();
     this.authorColors = this.assignAuthorColors();
     this.beams = [];
@@ -263,7 +264,7 @@ export class Sim {
       // relax converges far faster and the tree keeps visual continuity.
       this.tree = new Tree(this.tree.positions());
       this.layout = new Layout(this.tree);
-      this.branchTrees = new BranchTrees(this.tree, this.branchTrees.positions());
+      this.branchTrees = new BranchTrees(this.tree, this.showBranches, this.branchTrees.positions());
       this.cursor = 0;
       // Users are recreated by the replay; avatars persist in avatars.js.
       this.users.clear();
@@ -311,6 +312,12 @@ export class Sim {
    */
   setExcluded(keys) {
     this.excluded = new Set(keys);
+    this.seek(this.simTime, true);
+  }
+
+  /** Show or hide the trees of open branches; rebuilds at the current position. */
+  setShowBranches(show) {
+    this.showBranches = show;
     this.seek(this.simTime, true);
   }
 
