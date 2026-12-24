@@ -18,6 +18,13 @@ const EDGES = [
 ];
 const BRANCH_LABEL_COLOR = '#6ea8ff';
 const DYING_COLOR = '224,64,64';
+const GLOW_S = 3;          // colored glow around a file after a change
+const GLOW_RADIUS = 4;     // in dot radii
+const GLOW_SPRITE_PX = 64;
+const DIM_FROM_S = 3;      // a file darkens from here ...
+const DIM_UNTIL_S = 20;    // ... until here after its last change
+const DIM_ALPHA = 0.6;
+const DIM_STEPS = 6;
 const DIR_TOUCH_LABEL_S = 4;
 const MAX_DIR_LABELS = 120;
 const DIR_LABEL_MIN_PX = 8;
@@ -47,6 +54,36 @@ function chainName(dir) {
 /** Rects are [x0, y0, x1, y1]. */
 function overlapsAny(rect, others) {
   return others.some(r => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1]);
+}
+
+const glowSprites = new Map(); // color -> canvas
+
+function glowSprite(color) {
+  let sprite = glowSprites.get(color);
+  if (!sprite) {
+    sprite = document.createElement('canvas');
+    sprite.width = sprite.height = GLOW_SPRITE_PX;
+    const ctx = sprite.getContext('2d');
+    const r = GLOW_SPRITE_PX / 2;
+    // The gradient is a mask, so any CSS color format works.
+    const mask = ctx.createRadialGradient(r, r, 0, r, r, r);
+    mask.addColorStop(0, 'rgba(0,0,0,0.9)');
+    mask.addColorStop(0.35, 'rgba(0,0,0,0.35)');
+    mask.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, GLOW_SPRITE_PX, GLOW_SPRITE_PX);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, GLOW_SPRITE_PX, GLOW_SPRITE_PX);
+    glowSprites.set(color, sprite);
+  }
+  return sprite;
+}
+
+/** 0 = full color, DIM_STEPS = fully dimmed. */
+function dimStep(age) {
+  const t = (age - DIM_FROM_S) / (DIM_UNTIL_S - DIM_FROM_S);
+  return Math.round(Math.min(1, Math.max(0, t)) * DIM_STEPS);
 }
 
 export class Renderer {
@@ -146,8 +183,11 @@ export class Renderer {
     // 3. File dots, bucketed by fillStyle. Also updates cached file world
     //    positions.
     const dotR = Math.max(3, 1.4 / s);
-    const buckets = new Map(); // fillStyle -> [x, y, ...]
-    const pushDot = (style, x, y) => {
+    //    Files dim with age; recently changed ones flash and glow.
+    const glows = []; // [file, strength]
+    const dimmed = Array.from({ length: DIM_STEPS + 1 }, () => new Map());
+    const overlay = new Map(); // dying files and flashes
+    const pushDot = (buckets, style, x, y) => { // buckets: fillStyle -> [x, y, ...]
       let arr = buckets.get(style);
       if (!arr) buckets.set(style, arr = []);
       arr.push(x, y);
@@ -160,26 +200,40 @@ export class Renderer {
         const age = wallNow - file.lastActionWall;
         if (file.state === 'dying') {
           const fade = Math.max(0, 1 - age / FILE_DEATH_S);
-          pushDot(`rgba(${DYING_COLOR},${(Math.round(fade * 8) / 8).toFixed(3)})`, x, y);
+          pushDot(overlay, `rgba(${DYING_COLOR},${(Math.round(fade * 8) / 8).toFixed(3)})`, x, y);
         } else {
-          pushDot(file.color || (file.color = extColorOf(file)), x, y);
+          pushDot(dimmed[dimStep(age)], file.color || (file.color = extColorOf(file)), x, y);
+          if (age >= 0 && age < GLOW_S) glows.push([file, 1 - age / GLOW_S]);
           if (age >= 0 && age < FILE_FLASH_S) {
             const flash = Math.round((1 - age / FILE_FLASH_S) * 8) / 8;
-            if (flash > 0) pushDot(`rgba(255,255,255,${flash.toFixed(3)})`, x, y);
+            if (flash > 0) pushDot(overlay, `rgba(255,255,255,${flash.toFixed(3)})`, x, y);
           }
         }
       }
     }
     const TAU = Math.PI * 2;
-    for (const [style, pts] of buckets) {
-      ctx.fillStyle = style;
-      ctx.beginPath();
-      for (let i = 0; i < pts.length; i += 2) {
-        ctx.moveTo(pts[i] + dotR, pts[i + 1]);
-        ctx.arc(pts[i], pts[i + 1], dotR, 0, TAU);
+    const fillDots = (buckets) => {
+      for (const [style, pts] of buckets) {
+        ctx.fillStyle = style;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i += 2) {
+          ctx.moveTo(pts[i] + dotR, pts[i + 1]);
+          ctx.arc(pts[i], pts[i + 1], dotR, 0, TAU);
+        }
+        ctx.fill();
       }
-      ctx.fill();
+    };
+    const glowR = dotR * GLOW_RADIUS;
+    for (const [file, strength] of glows) {
+      ctx.globalAlpha = strength;
+      ctx.drawImage(glowSprite(file.color), file.x - glowR, file.y - glowR, glowR * 2, glowR * 2);
     }
+    for (let step = DIM_STEPS; step >= 0; step--) { // brightest on top
+      ctx.globalAlpha = 1 - (1 - DIM_ALPHA) * step / DIM_STEPS;
+      fillDots(dimmed[step]);
+    }
+    ctx.globalAlpha = 1;
+    fillDots(overlay);
 
     // 4. Directory center dots.
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
