@@ -2,7 +2,7 @@
 // every new subtree is known, so its directories can be put on a free spot at
 // the distances the layout physics aims for. Physics only has to fine-tune.
 
-import { restLength, siblingDistance } from './layout.js';
+import { outwardAngle, restLength, siblingDistance } from './layout.js';
 
 const ANGLES = 32;             // candidate directions around a parent
 const BACK_ANGLE = Math.PI / 4; // half-angle kept free toward the grandparent
@@ -56,8 +56,12 @@ function pullIn(spot) {
   return { ...spot, x: spot.x * k, y: spot.y * k, extra };
 }
 
-/** Spots for `dirs` around `existing` ones, smallest subtree closest to the parent. */
-function arrange(dirs, existing) {
+/**
+ * Spots for `dirs`, children of `parent`, around `existing` ones. The smallest
+ * subtree gets closest to the parent; a folded dir goes on top of it.
+ */
+function arrange(parent, dirs, existing) {
+  if (parent.isPassThrough) return Array.from(dirs, dir => ({ dir, x: 0, y: 0, angle: 0, extra: 0 }));
   const sorted = [...dirs].sort((a, b) => a.subtreeRadius - b.subtreeRadius);
   const placed = [...existing];
   for (const dir of sorted) placed.push(findSpot(dir, placed));
@@ -67,7 +71,8 @@ function arrange(dirs, existing) {
 /** Arrange a new subtree bottom-up; stores the spots of each dir's children. */
 function measure(dir, spots) {
   for (const child of dir.dirs.values()) measure(child, spots);
-  const own = arrange(dir.dirs.values(), []);
+  dir.updateRadius();
+  const own = arrange(dir, dir.dirs.values(), []);
   spots.set(dir, own);
   dir.subtreeRadius = dir.radius;
   for (const s of own) {
@@ -97,18 +102,22 @@ export function placeNewDirs(tree) {
 
   const spots = new Map();
   for (const [parent, dirs] of byParent) {
-    const outward = parent.parent
-      ? Math.atan2(parent.y - parent.parent.y, parent.x - parent.parent.x)
-      : 0;
+    for (const dir of dirs) measure(dir, spots);
+    parent.updateRadius();
+    const outward = outwardAngle(parent);
     const cos = Math.cos(outward), sin = Math.sin(outward);
     const existing = [];
     for (const dir of parent.dirs.values()) {
       if (fresh.has(dir)) continue;
       const dx = dir.x - parent.x, dy = dir.y - parent.y;
+      if (Math.hypot(dx, dy) < 1) {
+        // Just unfolded: it is about to move straight outward.
+        existing.push({ dir, x: restLength(dir), y: 0 });
+        continue;
+      }
       existing.push({ dir, x: dx * cos + dy * sin, y: dy * cos - dx * sin });
     }
-    for (const dir of dirs) measure(dir, spots);
-    for (const s of arrange(dirs, existing)) moveTo(s, outward, spots);
+    for (const s of arrange(parent, dirs, existing)) moveTo(s, outward, spots);
 
     // Later placements need up-to-date sizes, also when physics does not run.
     for (const dir of dirs) {

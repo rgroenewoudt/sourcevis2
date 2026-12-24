@@ -19,6 +19,8 @@ const MAX_SPEED = 600;
 const SETTLE_SPEED = 0.6;
 const SETTLE_STEPS = 30;
 const DT = 1 / 60;
+const FOLD_KEEP = 0.9; // part of the distance to its parent a folding dir keeps per step
+const FOLD_SNAP = 0.05;
 
 /**
  * Spring rest length between a dir and its parent. Clears the two file rings
@@ -43,6 +45,19 @@ export function siblingDistance(a, b) {
     a.radius + b.radius + 12,
     (a.subtreeRadius + b.subtreeRadius) * 0.55
   );
+}
+
+/** Direction (radians) a dir's children grow in: away from the dir's own parent. */
+export function outwardAngle(dir) {
+  let head = dir;
+  while (head.isFolded) head = head.parent;
+  if (!head.parent) return 0;
+  return Math.atan2(dir.y - head.parent.y, dir.x - head.parent.x);
+}
+
+/** Dirs whose distance is already handled by a spring or the sibling pass. */
+function areRelated(a, b) {
+  return a.parent === b.parent || a.parent?.head === b || b.parent?.head === a;
 }
 
 export class Layout {
@@ -83,11 +98,13 @@ export class Layout {
    * bent trees would be visibly wrong).
    */
   computeSubtreeRadii(dir) {
+    for (const child of dir.dirs.values()) this.computeSubtreeRadii(child);
+    dir.updateRadius();
     let r = dir.radius;
     let minX = dir.x - dir.radius, maxX = dir.x + dir.radius;
     let minY = dir.y - dir.radius, maxY = dir.y + dir.radius;
     for (const child of dir.dirs.values()) {
-      const cr = this.computeSubtreeRadii(child);
+      const cr = child.subtreeRadius;
       const ddx = child.x - dir.x;
       const ddy = child.y - dir.y;
       const d = Math.sqrt(ddx * ddx + ddy * ddy) + cr;
@@ -102,7 +119,6 @@ export class Layout {
     dir.subMaxX = maxX;
     dir.subMinY = minY;
     dir.subMaxY = maxY;
-    return r;
   }
 
   separate(a, b, minDist, push) {
@@ -123,14 +139,25 @@ export class Layout {
     this.syncDirs();
     const dirs = this.dirs;
     this.computeSubtreeRadii(this.tree.root);
+    for (const d of dirs) {
+      const folded = d.isFolded;
+      d.head = folded ? d.parent.head : d;
+      d.level = d.parent ? d.parent.level + (folded ? 0 : 1) : 0;
+    }
 
     // Parent springs.
     for (const d of dirs) {
-      if (!d.parent || d.settled) continue;
-      const dx = d.x - d.parent.x;
-      const dy = d.y - d.parent.y;
+      if (!d.parent || d.settled || d.head !== d) continue;
+      let dx = d.x - d.parent.x;
+      let dy = d.y - d.parent.y;
       let dist = Math.sqrt((dx) * (dx) + (dy) * (dy));
-      if (dist < 1) dist = 1;
+      if (dist < 1) {
+        // Just unfolded: there is no direction yet, so go outward.
+        const angle = d.parent.parent ? outwardAngle(d.parent) : d.spinPhase;
+        dx = Math.cos(angle);
+        dy = Math.sin(angle);
+        dist = 1;
+      }
       const f = SPRING_K * (restLength(d) - dist);
       d.vx += (dx / dist) * f * DT;
       d.vy += (dy / dist) * f * DT;
@@ -152,7 +179,8 @@ export class Layout {
 
     // Global separation via spatial hash on own file-ring radii. Cell size is
     // derived from the largest radius so a 3×3 neighborhood is guaranteed to
-    // contain every potentially-overlapping pair.
+    // contain every potentially-overlapping pair. The head stands in for its
+    // whole folded chain.
     let maxR = 10;
     for (let i = 0; i < dirs.length; i++) {
       dirs[i].gridIdx = i;
@@ -161,12 +189,14 @@ export class Layout {
     const cell = 2 * maxR + 20;
     const grid = new Map();
     for (const d of dirs) {
+      if (d.head !== d) continue;
       const key = Math.floor(d.x / cell) * 100003 + Math.floor(d.y / cell);
       let arr = grid.get(key);
       if (!arr) grid.set(key, arr = []);
       arr.push(d);
     }
     for (const d of dirs) {
+      if (d.head !== d) continue;
       const cx = Math.floor(d.x / cell);
       const cy = Math.floor(d.y / cell);
       for (let gx = cx - 1; gx <= cx + 1; gx++) {
@@ -178,7 +208,7 @@ export class Layout {
             // sibling pass own those relationships).
             if (o.gridIdx <= d.gridIdx) continue;
             if (d.settled && o.settled) continue;
-            if (o.parent === d || d.parent === o || o.parent === d.parent) continue;
+            if (areRelated(o, d)) continue;
             this.separate(d, o, d.radius + o.radius + 15, GLOBAL_PUSH);
           }
         }
@@ -192,6 +222,24 @@ export class Layout {
       if (!d.parent) continue;
       d.moveX = d.parent.moveX;
       d.moveY = d.parent.moveY;
+      if (d.head !== d) {
+        // Folded: slide onto the parent and stay there. Never settles, so it
+        // can move away as soon as it unfolds.
+        const dx = d.x + d.moveX - d.parent.x;
+        const dy = d.y + d.moveY - d.parent.y;
+        const keep = Math.abs(dx) + Math.abs(dy) < FOLD_SNAP ? 0 : FOLD_KEEP;
+        const x = d.parent.x + dx * keep;
+        const y = d.parent.y + dy * keep;
+        d.moveX = x - d.x;
+        d.moveY = y - d.y;
+        d.x = x;
+        d.y = y;
+        d.vx = d.vy = 0;
+        d.extraDist = 0;
+        d.settled = false;
+        d.settleCount = 0;
+        continue;
+      }
       if (d.settled) {
         d.x += d.moveX;
         d.y += d.moveY;

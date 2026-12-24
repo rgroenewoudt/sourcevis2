@@ -34,7 +34,10 @@ export class DirNode {
     this.depth = parent ? parent.depth + 1 : 0;
     this.path = parent ? (parent.path ? parent.path + '/' + name : name) : '';
     this.spinPhase = (hashString(this.path) % 628) / 100; // 0..2π, stable per path
-    this.radius = 10;         // radius of this dir's own file rings
+    this.ringRadius = 10;     // radius of this dir's own file rings
+    this.radius = 10;         // ringRadius, or that of the dir folded into this one
+    this.head = this;         // top dir of its folded chain (updated by layout)
+    this.level = this.depth;  // depth without folded dirs (updated by layout)
     this.subtreeRadius = 10;  // radius including all descendants (updated by layout)
     this.extraDist = 0;       // spring length added by placement.js
     this.touchWall = -Infinity;
@@ -73,6 +76,23 @@ export class DirNode {
     this.subMinY = this.y - this.radius;
     this.subMaxY = this.y + this.radius;
   }
+
+  /** True for a dir that holds nothing but one subdir. */
+  get isPassThrough() {
+    return this.parent !== null && this.files.size === 0 && this.dirs.size === 1;
+  }
+
+  /** True when this dir sits on the same spot as its parent. */
+  get isFolded() {
+    return this.parent !== null && this.parent.isPassThrough;
+  }
+
+  /** Requires an up-to-date radius on the child of a pass-through dir. */
+  updateRadius() {
+    this.radius = this.isPassThrough
+      ? this.dirs.values().next().value.radius
+      : this.ringRadius;
+  }
 }
 
 function reflowFiles(dir) {
@@ -87,7 +107,8 @@ function reflowFiles(dir) {
     }
   }
   const rings = ring + (slot > 0 ? 1 : 0);
-  dir.radius = rings > 0 ? FILE_RING_BASE + (rings - 1) * FILE_RING_STEP + 6 : 10;
+  dir.ringRadius = rings > 0 ? FILE_RING_BASE + (rings - 1) * FILE_RING_STEP + 6 : 10;
+  dir.updateRadius();
 }
 
 export class Tree {

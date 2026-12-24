@@ -57,6 +57,7 @@ Only directories participate in physics (js/layout.js); files sit on determinist
 - A moving directory carries its whole subtree along (also settled dirs), so each dir only solves its position relative to its parent. This needs parents before children in `Layout.dirs`; `tree.allDirs` insertion order gives that.
 - New directories get a start position in js/placement.js after each commit, using the same distances as the springs (`restLength`, `siblingDistance`). `dir.extraDist` lets the spring keep that spot; it is part of the position hints, so a rebuild keeps it too.
 - Directories **settle** (freeze) after 30 slow steps; `layout.wake(dir)` un-settles a dir, its ancestors, and their siblings after any structural change, and sets `boostUntil` (sim runs a second `step()` per frame while boosted). If you mutate tree structure or positions, you must wake the affected dirs or the layout won't respond.
+- A dir with no files and one subdir is **folded** (`isPassThrough` / `isFolded`): its child sits on the same spot and the chain shows as one node, `src/app/api`. The tree model is not compressed. `dir.head` (top of the chain) stands in for the chain in the physics; `dir.level` is the depth without folded dirs.
 - `tree.version` is bumped on dir add/remove; `Layout.syncDirs()` rebuilds its flat array only when the version changes.
 
 ### Tree model quirks

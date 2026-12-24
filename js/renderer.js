@@ -16,7 +16,8 @@ const DIR_TOUCH_LABEL_S = 4;
 const MAX_DIR_LABELS = 120;
 const DIR_LABEL_MIN_PX = 3;
 const CLUSTER_LABEL_MIN_PX = 18;
-// Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
+const MAX_CHAIN_CHARS = 28;
+// Font size by directory level; index 0 is a branch root, deeper dirs use the last.
 const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
 const AVATAR_PX = 22;
 const USER_FONT_PX = 11;
@@ -24,6 +25,16 @@ const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed 
 const PULSE_GROW = 0.35;
 const USER_OUTLINE = 'rgba(11,14,20,0.85)';
 const BEAM_ALPHA = 0.7;
+
+/** Name of a dir including the dirs it is folded into, like `src/app/api`. */
+function chainName(dir) {
+  if (!dir.isFolded) return dir.name;
+  const names = [dir.name];
+  for (let d = dir; d.isFolded; d = d.parent) names.unshift(d.parent.name);
+  const full = names.join('/');
+  if (full.length <= MAX_CHAIN_CHARS || names.length < 3) return full;
+  return `${names[0]}/…/${dir.name}`;
+}
 
 export class Renderer {
   constructor(canvas, camera) {
@@ -169,6 +180,7 @@ export class Renderer {
     const dirLabelCandidates = [];
     for (const d of sim.allDirs()) {
       if (!d.name) continue; // main root
+      if (d.isPassThrough) continue; // named by the dir folded into it
       const isBranch = !d.parent;
       if (d.blend > 0 && !isBranch) continue; // the merge target labels these
       const cluster = isBranch || d.dirs.size > 0;
@@ -183,7 +195,7 @@ export class Renderer {
       const touched = wallNow - d.touchWall < DIR_TOUCH_LABEL_S;
       const minPx = isBranch ? 0 : cluster ? CLUSTER_LABEL_MIN_PX : DIR_LABEL_MIN_PX;
       if (ext * s < minPx && !touched) continue;
-      dirLabelCandidates.push({ d, cluster, isBranch, ax, topY, ext, minPx });
+      dirLabelCandidates.push({ d, cluster, isBranch, ax, topY, ext, minPx, name: chainName(d) });
     }
     dirLabelCandidates.sort((a, b) => {
       if (a.isBranch !== b.isBranch) return a.isBranch ? -1 : 1;
@@ -199,15 +211,15 @@ export class Renderer {
     const drawnRects = []; // [x0, y0, x1, y1] of placed labels, larger dirs first
     for (const c of dirLabelCandidates) {
       if (drawnRects.length >= MAX_DIR_LABELS) break;
-      const { d, cluster, isBranch, ax, topY, ext, minPx } = c;
+      const { d, cluster, isBranch, ax, topY, ext, minPx, name } = c;
       const px = ext * s;
-      const size = DIR_FONT_PX[Math.min(d.depth, DIR_FONT_PX.length - 1)];
+      const size = DIR_FONT_PX[Math.min(d.level, DIR_FONT_PX.length - 1)];
       if (size !== fontPx) {
         ctx.font = `${size}px system-ui, sans-serif`;
         fontPx = size;
       }
       const [sx, sy] = cam.worldToScreen(ax, topY);
-      const w = ctx.measureText(d.name).width;
+      const w = ctx.measureText(name).width;
       const x0 = sx - w / 2, y1 = sy - 3, y0 = y1 - (size + 1);
       let clashes = false;
       for (const r of drawnRects) {
@@ -222,7 +234,7 @@ export class Renderer {
       ctx.fillStyle = isBranch
         ? `rgba(${BRANCH_LABEL_COLOR},${(0.95 * (1 - d.blend)).toFixed(3)})`
         : `rgba(255,255,255,${alpha.toFixed(3)})`;
-      ctx.fillText(d.name, sx, y1);
+      ctx.fillText(name, sx, y1);
     }
 
     // 6. Users: avatar + colored ring + name, constant screen size. The dark
