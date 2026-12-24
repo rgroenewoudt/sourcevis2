@@ -19,6 +19,7 @@ const CLUSTER_LABEL_MIN_PX = 18;
 // Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
 const DIR_FONT_PX = [16, 16, 13, 11, 10, 9];
 const AVATAR_PX = 15;
+const BEAM_ALPHA = 0.7;
 
 export class Renderer {
   constructor(canvas, camera) {
@@ -86,7 +87,7 @@ export class Renderer {
       const grow = Math.min(1, p / 0.3);
       const ex = b.user.x + (b.file.x - b.user.x) * grow;
       const ey = b.user.y + (b.file.y - b.user.y) * grow;
-      ctx.globalAlpha = p < 0.3 ? 1 : 1 - (p - 0.3) / 0.7;
+      ctx.globalAlpha = BEAM_ALPHA * (p < 0.3 ? 1 : 1 - (p - 0.3) / 0.7);
       ctx.strokeStyle = b.color;
       ctx.beginPath();
       ctx.moveTo(b.user.x, b.user.y);
