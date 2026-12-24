@@ -87,11 +87,15 @@ function normalizePath(p) {
 
 /** True for a git log exported without --reverse. */
 function isNewestFirst(commits) {
-  const indexByHash = new Map();
-  commits.forEach((c, i) => { if (c.hash) indexByHash.set(c.hash, i); });
-  for (let i = 0; i < commits.length; i++) {
-    const parent = indexByHash.get(commits[i].parents?.[0]);
-    if (parent !== undefined) return parent > i;
+  const seen = new Set();
+  const awaitedParents = new Set();
+  for (const c of commits) {
+    if (!c.hash) continue;
+    if (awaitedParents.has(c.hash)) return true;
+    seen.add(c.hash);
+    const parent = c.parents[0];
+    if (seen.has(parent)) return false;
+    if (parent) awaitedParents.add(parent);
   }
   return commits.length > 1 && commits[0].time > commits[commits.length - 1].time;
 }
