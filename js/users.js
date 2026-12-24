@@ -9,7 +9,7 @@ export const BEAM_S = 0.45;
 
 const APPROACH = 4.0;   // steering acceleration factor
 const DAMPING = 0.9;    // speed kept per 1/60 s
-const HOVER_DIST = 55;  // users hover beside their target, not on top of it
+export const HOVER_DIST = 55;  // users hover beside their target, not on top of it
 
 export class UserEntity {
   constructor(key, name, email) {

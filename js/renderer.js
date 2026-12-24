@@ -6,7 +6,7 @@
 import { extColor } from './colors.js';
 import { getAvatar } from './avatars.js';
 import { FILE_FLASH_S, FILE_DEATH_S } from './sim.js';
-import { BEAM_S } from './users.js';
+import { BEAM_S, HOVER_DIST } from './users.js';
 
 const BG = '#0b0e14';
 const EDGE_STYLE = 'rgba(255,255,255,0.10)';
@@ -19,6 +19,7 @@ const CLUSTER_LABEL_MIN_PX = 18;
 // Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
 const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
 const AVATAR_PX = 22;
+const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
 const USER_OUTLINE = 'rgba(11,14,20,0.85)';
 const BEAM_ALPHA = 0.7;
 
@@ -78,6 +79,11 @@ export class Renderer {
     ctx.lineWidth = 1.2 / s;
     ctx.stroke();
 
+    // Extra hover distance, in world units per unit of the user's own offset.
+    const hover = Math.max(0, MIN_HOVER_PX / (HOVER_DIST * s) - 1);
+    const userX = (u) => u.x + u.offsetX * hover;
+    const userY = (u) => u.y + u.offsetY * hover;
+
     // 2. Beams (few at a time; drawn per beam, author color + age alpha).
     ctx.lineWidth = 1.0 / s;
     ctx.lineCap = 'round';
@@ -86,12 +92,14 @@ export class Renderer {
       const p = age / BEAM_S;
       if (p >= 1) continue;
       const grow = Math.min(1, p / 0.3);
-      const ex = b.user.x + (b.file.x - b.user.x) * grow;
-      const ey = b.user.y + (b.file.y - b.user.y) * grow;
+      const ux = userX(b.user);
+      const uy = userY(b.user);
+      const ex = ux + (b.file.x - ux) * grow;
+      const ey = uy + (b.file.y - uy) * grow;
       ctx.globalAlpha = BEAM_ALPHA * (p < 0.3 ? 1 : 1 - (p - 0.3) / 0.7);
       ctx.strokeStyle = b.user.color;
       ctx.beginPath();
-      ctx.moveTo(b.user.x, b.user.y);
+      ctx.moveTo(ux, uy);
       ctx.lineTo(ex, ey);
       ctx.stroke();
     }
@@ -224,7 +232,7 @@ export class Renderer {
     const half = AVATAR_PX / 2;
     for (const u of sim.users.values()) {
       if (u.alpha < 0.02) continue;
-      const [sx, sy] = cam.worldToScreen(u.x, u.y);
+      const [sx, sy] = cam.worldToScreen(userX(u), userY(u));
       if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
       const avatar = getAvatar(u.key, u.email, u.initials, u.color);
       ctx.globalAlpha = u.alpha;
