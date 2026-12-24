@@ -74,6 +74,48 @@ function normalizePath(p) {
   return p;
 }
 
+/** True for a git log exported without --reverse. */
+function isNewestFirst(commits) {
+  const indexByHash = new Map();
+  commits.forEach((c, i) => { if (c.hash) indexByHash.set(c.hash, i); });
+  for (let i = 0; i < commits.length; i++) {
+    const parent = indexByHash.get(commits[i].parents?.[0]);
+    if (parent !== undefined) return parent > i;
+  }
+  return commits.length > 1 && commits[0].time > commits[commits.length - 1].time;
+}
+
+/**
+ * Make commit times non-decreasing while keeping the log order. Author dates
+ * can jump back or forward (rebase, cherry-pick, wrong clock), but changes only
+ * apply correctly in log order. The longest non-decreasing run of times stays
+ * as it is; every other commit gets the time of the one before it.
+ */
+function fixTimes(commits) {
+  const tails = []; // tails[n]: index of the lowest time that ends a run of n + 1
+  const previous = []; // index of the commit before this one in its run
+  for (let i = 0; i < commits.length; i++) {
+    let lo = 0, hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (commits[tails[mid]].time > commits[i].time) hi = mid;
+      else lo = mid + 1;
+    }
+    previous.push(lo > 0 ? tails[lo - 1] : -1);
+    tails[lo] = i;
+  }
+  const kept = new Set();
+  let time = 0;
+  for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = previous[i]) {
+    kept.add(i);
+    time = commits[i].time; // ends at the first kept commit
+  }
+  commits.forEach((c, i) => {
+    if (kept.has(i)) time = c.time;
+    else c.time = time;
+  });
+}
+
 /**
  * @param {string} text raw log file contents
  * @param {(fraction: number) => void} [onProgress]
@@ -91,7 +133,6 @@ export async function parseLog(text, onProgress) {
   let skippedLines = 0;
   let current = null; // git format: commit being assembled
   let currentChanges = null; // where its status lines go
-  let tip = null; // last commit in the log that has parent info
 
   for (let start = 0; start < lines.length; start += CHUNK_LINES) {
     const end = Math.min(start + CHUNK_LINES, lines.length);
@@ -130,7 +171,6 @@ export async function parseLog(text, onProgress) {
           merged: [],
         };
         currentChanges = current.parents.length > 1 ? current.mergeChanges : current.changes;
-        tip = current;
         commits.push(current);
         continue;
       }
@@ -164,10 +204,14 @@ export async function parseLog(text, onProgress) {
     if (end < lines.length) await new Promise(r => setTimeout(r));
   }
 
-  const branches = tip ? assignBranches(commits.filter(c => c.hash), tip) : [];
-
-  // --reverse should already give ascending order, but sort defensively (stable).
-  commits.sort((a, b) => a.time - b.time);
+  if (format === 'gource') {
+    commits.sort((a, b) => a.time - b.time);
+  } else {
+    if (isNewestFirst(commits)) commits.reverse();
+    fixTimes(commits);
+  }
+  const graph = commits.filter(c => c.hash);
+  const branches = graph.length ? assignBranches(graph, graph[graph.length - 1]) : [];
 
   const minTime = commits.length ? commits[0].time : 0;
   const maxTime = commits.length ? commits[commits.length - 1].time : 0;
