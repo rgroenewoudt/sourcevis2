@@ -1,7 +1,7 @@
 // Composition root: wires parser, sim, camera, renderer and UI together and
 // owns the requestAnimationFrame loop plus canvas input (zoom/pan/follow).
 
-import { parseLog } from './parser.js';
+import { decodeLog, parseLog } from './parser.js';
 import { Sim } from './sim.js';
 import { Camera } from './camera.js';
 import { Renderer } from './renderer.js';
@@ -59,7 +59,7 @@ async function loadFile(file) {
   ui.showEmptyState(true);
   ui.setParseProgress(0);
   try {
-    const text = await file.text();
+    const text = decodeLog(await file.arrayBuffer());
     const parsed = await parseLog(text, (f) => ui.setParseProgress(f));
     ui.setParseProgress(null);
     if (parsed.commits.length === 0) {

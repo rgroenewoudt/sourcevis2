@@ -28,6 +28,15 @@ const RENAME_RE = /^R\d*\t([^\t]+)\t(.+)$/;
 const COPY_RE = /^C\d*\t[^\t]+\t(.+)$/;
 const GOURCE_RE = /^(\d+)\|([^|]*)\|([AMD])\|(.+?)(?:\|#?[0-9A-Fa-f]{6})?$/;
 
+/** Decode a log file: UTF-8, or UTF-16 with a BOM (as Windows PowerShell 5.1 writes). */
+export function decodeLog(buffer) {
+  const [b0, b1] = new Uint8Array(buffer);
+  let encoding = 'utf-8';
+  if (b0 === 0xff && b1 === 0xfe) encoding = 'utf-16le';
+  else if (b0 === 0xfe && b1 === 0xff) encoding = 'utf-16be';
+  return new TextDecoder(encoding).decode(buffer);
+}
+
 /** Unquote git's C-style quoted paths ("with \t, \", \\ and \NNN octal escapes). */
 export function unquoteGitPath(path) {
   if (path.length < 2 || path[0] !== '"' || path[path.length - 1] !== '"') return path;
