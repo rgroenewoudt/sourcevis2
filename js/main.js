@@ -68,6 +68,7 @@ async function loadFile(file) {
       return;
     }
     sim = new Sim(parsed.commits);
+    sim.setSpeed(ui.getSpeed());
     const authorMap = new Map();
     for (const c of parsed.commits) {
       const key = (c.authorEmail || c.authorName).toLowerCase();

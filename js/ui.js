@@ -94,7 +94,8 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
   });
 
   btnPlay.addEventListener('click', onPlayPause);
-  speedSelect.addEventListener('change', () => onSpeed(parseFloat(speedSelect.value)));
+  const getSpeed = () => parseFloat(speedSelect.value);
+  speedSelect.addEventListener('change', () => onSpeed(getSpeed()));
   btnFollow.addEventListener('click', onFollow);
   btnLoad.addEventListener('click', () => fileInput.click());
 
@@ -152,6 +153,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
 
   return {
     toast,
+    getSpeed,
     showEmptyState(show) {
       emptyState.classList.toggle('hidden', !show);
       controls.classList.toggle('hidden', show);
