@@ -107,7 +107,7 @@ html, body {
   cursor: pointer;
   user-select: none;
 }
-#branches-toggle input {
+#controls input[type=checkbox] {
   appearance: none;
   flex: none;
   width: 16px;
@@ -118,13 +118,13 @@ html, body {
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s;
 }
-#branches-toggle:hover input { border-color: #6ea8ff; }
-#branches-toggle input:checked {
+#controls label:hover input[type=checkbox] { border-color: #6ea8ff; }
+#controls input[type=checkbox]:checked {
   background-color: #6ea8ff;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230b0e14' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.5 5 9l4.5-5.5'/%3E%3C/svg%3E");
   border-color: #6ea8ff;
 }
-#branches-toggle input:focus-visible {
+#controls input[type=checkbox]:focus-visible {
   outline: 2px solid rgba(110, 168, 255, 0.6);
   outline-offset: 2px;
 }
@@ -219,7 +219,6 @@ html, body {
   user-select: none;
 }
 .author-row:hover { background: rgba(255, 255, 255, 0.06); }
-.author-row input { accent-color: #6ea8ff; cursor: pointer; flex-shrink: 0; }
 .author-row .author-name {
   flex: 1;
   overflow: hidden;
