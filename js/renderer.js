@@ -16,6 +16,8 @@ const DIR_TOUCH_LABEL_S = 4;
 const MAX_DIR_LABELS = 120;
 const DIR_LABEL_MIN_PX = 3;
 const CLUSTER_LABEL_MIN_PX = 18;
+// Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
+const DIR_FONT_PX = [16, 16, 13, 11, 10, 9];
 const AVATAR_PX = 15;
 
 export class Renderer {
@@ -144,8 +146,8 @@ export class Renderer {
     // ---- screen space ----
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 5. Directory labels: persistent names above each cluster, sized and
-    //    faded by on-screen size, so the tree structure reads even when
+    // 5. Directory labels: persistent names above each cluster, sized by
+    //    depth and faded by on-screen size, so the tree structure reads even when
     //    playback is paused. Dirs with child dirs name their whole cluster
     //    (label above the subtree's bounding circle); leaf dirs label their
     //    own file ring. Recently touched dirs flash bright (and get a label
@@ -181,21 +183,20 @@ export class Renderer {
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    let bigFont = true;
-    ctx.font = '11px system-ui, sans-serif';
+    let fontPx = 0;
     const drawnRects = []; // [x0, y0, x1, y1] of placed labels, larger dirs first
     for (const c of dirLabelCandidates) {
       if (drawnRects.length >= MAX_DIR_LABELS) break;
       const { d, cluster, isBranch, ax, topY, ext, minPx } = c;
       const px = ext * s;
-      const big = isBranch || px >= 22;
-      if (big !== bigFont) {
-        ctx.font = big ? '11px system-ui, sans-serif' : '9px system-ui, sans-serif';
-        bigFont = big;
+      const size = DIR_FONT_PX[Math.min(d.depth, DIR_FONT_PX.length - 1)];
+      if (size !== fontPx) {
+        ctx.font = `${size}px system-ui, sans-serif`;
+        fontPx = size;
       }
       const [sx, sy] = cam.worldToScreen(ax, topY);
       const w = ctx.measureText(d.name).width;
-      const x0 = sx - w / 2, y1 = sy - 3, y0 = y1 - (big ? 12 : 10);
+      const x0 = sx - w / 2, y1 = sy - 3, y0 = y1 - (size + 1);
       let clashes = false;
       for (const r of drawnRects) {
         if (x0 < r[2] && x0 + w > r[0] && y0 < r[3] && y1 > r[1]) { clashes = true; break; }
