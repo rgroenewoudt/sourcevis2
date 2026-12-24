@@ -262,6 +262,7 @@ export class Sim {
     this.simTime = targetTime;
     this.beams.length = 0;
     this.ended = this.cursor >= this.commits.length && targetTime >= this.maxTime;
+    if (this.ended) this.playing = false;
 
     // Users whose last commit falls inside the idle window (in sim terms)
     // reappear at the equivalent point of their fade cycle; everyone else
