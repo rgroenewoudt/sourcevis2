@@ -9,7 +9,13 @@ import { FILE_FLASH_S, FILE_DEATH_S } from './sim.js';
 import { BEAM_S, HOVER_DIST } from './users.js';
 
 const BG = '#0b0e14';
-const EDGE_STYLE = 'rgba(255,255,255,0.10)';
+// Edge look by the level of the child dir; deeper dirs use the last.
+const EDGES = [
+  { style: 'rgba(170,190,225,0.42)', px: 2.6 },
+  { style: 'rgba(170,190,225,0.32)', px: 1.9 },
+  { style: 'rgba(170,190,225,0.24)', px: 1.4 },
+  { style: 'rgba(170,190,225,0.18)', px: 1.1 },
+];
 const BRANCH_LABEL_COLOR = '#6ea8ff';
 const DYING_COLOR = '224,64,64';
 const DIR_TOUCH_LABEL_S = 4;
@@ -85,17 +91,21 @@ export class Renderer {
       dpr * (cam.viewH / 2 - cam.y * s)
     );
 
-    // 1. Directory edges (single batched path).
-    ctx.beginPath();
+    // 1. Directory edges, one batched path per look.
+    const edgePaths = EDGES.map(() => new Path2D());
     for (const d of sim.allDirs()) {
       if (!d.parent) continue;
       if (!dirVisible(d) && !dirVisible(d.parent)) continue;
-      ctx.moveTo(d.parent.x, d.parent.y);
-      ctx.lineTo(d.x, d.y);
+      if (d.isFolded && d.blend === 0) continue;
+      const path = edgePaths[Math.min(Math.max(d.level, 1), EDGES.length) - 1];
+      path.moveTo(d.parent.x, d.parent.y);
+      path.lineTo(d.x, d.y);
     }
-    ctx.strokeStyle = EDGE_STYLE;
-    ctx.lineWidth = 1.2 / s;
-    ctx.stroke();
+    EDGES.forEach(({ style, px }, i) => {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = px / s;
+      ctx.stroke(edgePaths[i]);
+    });
 
     // Extra hover distance, in world units per unit of the user's own offset.
     const hover = Math.max(0, MIN_HOVER_PX / (HOVER_DIST * s) - 1);
