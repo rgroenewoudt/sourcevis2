@@ -6,6 +6,7 @@
 
 import { Tree, FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { Layout } from './layout.js';
+import { BranchTrees } from './branchtrees.js';
 import { UserEntity, Beam, updateUsers, expireBeams, USER_IDLE_S } from './users.js';
 import { extColor } from './colors.js';
 
@@ -30,6 +31,7 @@ export class Sim {
     this.ended = false;
     this.tree = new Tree();
     this.layout = new Layout(this.tree);
+    this.branchTrees = new BranchTrees(this.tree);
     this.users = new Map();
     this.beams = [];
     this.excluded = new Set(); // author keys whose commits are skipped
@@ -79,29 +81,81 @@ export class Sim {
     return u;
   }
 
-  /** Returns false when the commit was skipped (excluded author). */
+  /** Every dir on screen: the main tree plus the open branch trees. */
+  *allDirs() {
+    yield* this.tree.allDirs;
+    for (const { tree } of this.branchTrees.visible()) yield* tree.allDirs;
+  }
+
+  /**
+   * Close the branches a merge introduces and return the changes the merge
+   * brings into its own branch. While authors are excluded, those are limited
+   * to paths that the remaining authors touched on the merged branches.
+   */
+  mergeBranches(commit, target) {
+    const branches = commit.merged.filter(b => !b.pull);
+    // Without a merged branch this is a pull or a merge of the parent branch.
+    // On main it can still carry changes, unless the pulled commits did.
+    if (branches.length === 0 && (commit.branch || commit.merged.length > 0)) return [];
+
+    const touched = new Set();
+    for (const branch of branches) {
+      const closed = this.branchTrees.close(branch);
+      if (!closed) continue;
+      for (const path of closed.touched) touched.add(path);
+    }
+    if (this.excluded.size === 0) return commit.mergeChanges;
+    for (const path of touched) target.touched?.add(path);
+    return commit.mergeChanges.filter(c => touched.has(c.path));
+  }
+
+  /**
+   * Returns false when the commit was skipped (excluded author). A merge by an
+   * excluded author still brings in the work of others, but shows no user.
+   */
   applyCommit(commit, wallNow, silent = false) {
-    if (this.excluded.has(this.commitKey(commit))) return false;
-    const user = this.getUser(commit);
-    user.lastCommitSimTime = commit.time;
+    const isExcluded = this.excluded.has(this.commitKey(commit));
+    let branch = commit.branch ?? null;
+    while (branch?.pull) branch = branch.parent;
+    const target = branch ? this.branchTrees.entry(branch) : this;
+    if (!target) return false; // branch already merged (clock skew)
+
+    if (branch && !isExcluded && this.excluded.size > 0) {
+      for (const change of commit.changes) target.touched.add(change.path);
+    }
+    let changes = isExcluded ? [] : commit.changes;
+    if (commit.mergeChanges?.length > 0 || commit.merged?.length > 0) {
+      changes = this.mergeBranches(commit, target);
+    }
+    if (isExcluded && changes.length === 0) return false;
+
+    const user = isExcluded ? null : this.getUser(commit);
+    const { tree, layout } = target;
+    if (!tree) return true; // hidden branch
+    if (user) user.lastCommitSimTime = commit.time;
 
     let cx = 0, cy = 0, n = 0;
-    for (const change of commit.changes) {
-      const file = this.tree.applyChange(change.action, change.path, wallNow, silent);
+    for (const change of changes) {
+      if (branch && !silent && change.action === 'D' && !tree.pathMap.has(change.path)) {
+        // The branch deletes a file it never touched: show it, then let it die.
+        tree.applyChange('A', change.path, wallNow, true);
+      }
+      const file = tree.applyChange(change.action, change.path, wallNow, silent);
       if (!file) continue;
-      this.layout.wake(file.dir, wallNow);
+      layout.wake(file.dir, wallNow);
       this.fileWorldPos(file);
       cx += file.x;
       cy += file.y;
       n++;
-      if (!silent) {
+      if (!silent && user) {
         this.beams.push(new Beam(user, file, extColor(file.ext), wallNow));
       }
     }
+    if (!user) return true;
     if (n > 0) {
       user.setTarget(cx / n, cy / n);
     } else if (!user.hasPosition) {
-      user.setTarget(this.tree.root.x, this.tree.root.y);
+      user.setTarget(tree.root.x, tree.root.y);
     }
     if (!silent) {
       user.lastCommitWall = wallNow;
@@ -135,11 +189,14 @@ export class Sim {
         this.ended = true;
       }
     }
-    this.tree.reap(wallNow, FILE_DEATH_S);
-    if (this.playing) {
-      this.layout.step();
-      if (wallNow < this.layout.boostUntil) this.layout.step(); // faster convergence after changes
+    for (const { tree, layout } of [this, ...this.branchTrees.visible()]) {
+      tree.reap(wallNow, FILE_DEATH_S);
+      if (this.playing) {
+        layout.step();
+        if (wallNow < layout.boostUntil) layout.step(); // faster convergence after changes
+      }
     }
+    this.branchTrees.follow(animDt);
     updateUsers(this.users, wallNow, animDt);
     expireBeams(this.beams, wallNow);
   }
@@ -159,6 +216,7 @@ export class Sim {
       for (const d of this.tree.allDirs) hints.set(d.path, { x: d.x, y: d.y });
       this.tree = new Tree(hints);
       this.layout = new Layout(this.tree);
+      this.branchTrees = new BranchTrees(this.tree, this.branchTrees.positions());
       this.cursor = 0;
       // Users are recreated by the replay; avatars persist in avatars.js.
       this.users.clear();
@@ -191,7 +249,8 @@ export class Sim {
         u.lastCommitWall = -Infinity;
       }
     }
-    this.layout.relaxAll(150);
+    for (const { layout } of [this, ...this.branchTrees.visible()]) layout.relaxAll(150);
+    this.branchTrees.place(1);
   }
 
   /**
@@ -207,7 +266,7 @@ export class Sim {
   activeBounds(wallNow) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let any = false;
-    for (const dir of this.tree.allDirs) {
+    for (const dir of this.allDirs()) {
       if (wallNow - dir.touchWall > ACTIVE_WINDOW_S) continue;
       any = true;
       minX = Math.min(minX, dir.x - dir.radius);
@@ -226,13 +285,12 @@ export class Sim {
     if (!any) {
       // Exact subtree AABB (the chained subtreeRadius circle overestimates
       // badly on bent trees and would leave the camera zoomed way out).
-      const root = this.tree.root;
-      return {
-        minX: Math.min(root.subMinX, root.x - 100),
-        maxX: Math.max(root.subMaxX, root.x + 100),
-        minY: Math.min(root.subMinY, root.y - 100),
-        maxY: Math.max(root.subMaxY, root.y + 100),
-      };
+      for (const { tree: { root } } of [this, ...this.branchTrees.visible()]) {
+        minX = Math.min(minX, root.subMinX, root.x - 100);
+        maxX = Math.max(maxX, root.subMaxX, root.x + 100);
+        minY = Math.min(minY, root.subMinY, root.y - 100);
+        maxY = Math.max(maxY, root.subMaxY, root.y + 100);
+      }
     }
     return { minX, minY, maxX, maxY };
   }

@@ -11,6 +11,7 @@ import { BEAM_S } from './users.js';
 
 const BG = '#0b0e14';
 const EDGE_STYLE = 'rgba(255,255,255,0.10)';
+const BRANCH_LABEL_STYLE = 'rgba(110,168,255,0.95)';
 const DYING_COLOR = '224,64,64';
 const DIR_TOUCH_LABEL_S = 4;
 const MAX_DIR_LABELS = 120;
@@ -64,7 +65,7 @@ export class Renderer {
 
     // 1. Directory edges (single batched path).
     ctx.beginPath();
-    for (const d of sim.tree.allDirs) {
+    for (const d of sim.allDirs()) {
       if (!d.parent) continue;
       if (!dirVisible(d) && !dirVisible(d.parent)) continue;
       ctx.moveTo(d.parent.x, d.parent.y);
@@ -102,7 +103,7 @@ export class Renderer {
       if (!arr) buckets.set(style, arr = []);
       arr.push(x, y);
     };
-    for (const dir of sim.tree.allDirs) {
+    for (const dir of sim.allDirs()) {
       if (dir.files.size === 0 || !dirVisible(dir)) continue;
       for (const file of dir.files.values()) {
         const r = FILE_RING_BASE + file.slotRing * FILE_RING_STEP;
@@ -135,7 +136,7 @@ export class Renderer {
     // 4. Directory center dots.
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath();
-    for (const d of sim.tree.allDirs) {
+    for (const d of sim.allDirs()) {
       if (!dirVisible(d)) continue;
       ctx.moveTo(d.x + 2 / s, d.y);
       ctx.arc(d.x, d.y, 2 / s, 0, TAU);
@@ -151,11 +152,13 @@ export class Renderer {
     //    (label above the subtree's bounding circle); leaf dirs label their
     //    own file ring. Recently touched dirs flash bright (and get a label
     //    even below the size threshold), then fade back; they win the label
-    //    cap and collision placement, then the largest clusters.
+    //    cap and collision placement, then the largest clusters. Branch names
+    //    are always shown and come first.
     const dirLabelCandidates = [];
-    for (const d of sim.tree.allDirs) {
-      if (!d.parent) continue;
-      const cluster = d.dirs.size > 0;
+    for (const d of sim.allDirs()) {
+      if (!d.name) continue; // main root
+      const isBranch = !d.parent;
+      const cluster = isBranch || d.dirs.size > 0;
       // Anchor: top-center of the cluster's exact subtree AABB, or of the
       // dir's own file ring for leaf dirs.
       const ax = cluster ? (d.subMinX + d.subMaxX) / 2 : d.x;
@@ -165,11 +168,12 @@ export class Renderer {
         : d.radius;
       if (ax + ext < vMinX || ax - ext > vMaxX || topY + 2 * ext < vMinY || topY > vMaxY) continue;
       const touched = wallNow - d.touchWall < DIR_TOUCH_LABEL_S;
-      const minPx = cluster ? CLUSTER_LABEL_MIN_PX : DIR_LABEL_MIN_PX;
+      const minPx = isBranch ? 0 : cluster ? CLUSTER_LABEL_MIN_PX : DIR_LABEL_MIN_PX;
       if (ext * s < minPx && !touched) continue;
-      dirLabelCandidates.push({ d, cluster, ax, topY, ext, minPx });
+      dirLabelCandidates.push({ d, cluster, isBranch, ax, topY, ext, minPx });
     }
     dirLabelCandidates.sort((a, b) => {
+      if (a.isBranch !== b.isBranch) return a.isBranch ? -1 : 1;
       const ta = wallNow - a.d.touchWall < DIR_TOUCH_LABEL_S;
       const tb = wallNow - b.d.touchWall < DIR_TOUCH_LABEL_S;
       if (ta !== tb) return ta ? -1 : 1;
@@ -183,9 +187,9 @@ export class Renderer {
     const drawnRects = []; // [x0, y0, x1, y1] of placed labels, larger dirs first
     for (const c of dirLabelCandidates) {
       if (drawnRects.length >= MAX_DIR_LABELS) break;
-      const { d, cluster, ax, topY, ext, minPx } = c;
+      const { d, cluster, isBranch, ax, topY, ext, minPx } = c;
       const px = ext * s;
-      const big = px >= 22;
+      const big = isBranch || px >= 22;
       if (big !== bigFont) {
         ctx.font = big ? '11px system-ui, sans-serif' : '9px system-ui, sans-serif';
         bigFont = big;
@@ -203,7 +207,7 @@ export class Renderer {
       const age = wallNow - d.touchWall;
       const touchAlpha = age < DIR_TOUCH_LABEL_S ? (1 - age / DIR_TOUCH_LABEL_S) * 0.9 : 0;
       const alpha = Math.max(base, touchAlpha);
-      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.fillStyle = isBranch ? BRANCH_LABEL_STYLE : `rgba(255,255,255,${alpha.toFixed(3)})`;
       ctx.fillText(d.name, sx, y1);
     }
 

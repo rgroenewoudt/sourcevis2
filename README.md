@@ -49,12 +49,13 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 - **Timeline** slider seeks anywhere in the history (backward seeks rebuild deterministically)
 - **Mouse wheel** zooms, **drag** pans — this switches the camera to manual; click **Follow** (or double-click the canvas) to return to auto-follow
 - **Authors** opens a panel listing every author by commit count; unchecking an author skips their commits entirely — the tree is rebuilt at the current position as if those commits never existed (handy for hiding bots and build-service accounts). Authors are identified by email, so the same person may appear once per email address they committed with.
+- Each open **branch** gets its own small tree beside the main tree, with only the files it touched. When the branch is merged, the tree disappears and the main tree gets the changes. At most 8 branch trees are visible; other branches only show up through their merge.
 - The legend (top right) shows the top 12 live file extensions
 
 ## Notes & limitations
 
 - Avatars use Gravatar's SHA-256 endpoint with `d=404`; authors without a Gravatar get a colored initials disc. Hashing requires a secure context (localhost is fine).
-- File counts can exceed `git ls-files` at HEAD: `--name-status` logs don't record deletions that only happen in merge resolutions, and git may skip rename detection on very large commits (it then reports A+D pairs or nothing). Gource has the same limitation.
+- File counts can differ from `git ls-files` at HEAD: logs with the short header don't record changes that only happen in merge resolutions, and git may skip rename detection on very large commits (it then reports A+D pairs or nothing). Gource has the same limitation.
 - Dense commit bursts are capped at 50 commits per frame — playback stretches slightly instead of stuttering, so high speed multipliers on very dense histories are effectively throttled.
 - Tested with a 51k-commit / 496k-line log: parsing ~300 ms, backward seek ~0.5 s, layout ~1 ms/frame at 1,600 directories.
 
@@ -65,6 +66,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 | `js/main.js` | Composition root, rAF loop, canvas input (zoom/pan) |
 | `js/parser.js` | Tolerant chunked parsing of both log formats |
 | `js/branches.js` | Derives branches from commit parents |
+| `js/branchtrees.js` | Trees of open branches: slots, placement, open/close |
 | `js/tree.js` | Directory/file model, file lifecycle, live counters |
 | `js/layout.js` | Spring/collision physics for directories; files use deterministic orbital slots |
 | `js/sim.js` | Simulation clock, commit application, seek (forward fast-forward / backward rebuild) |

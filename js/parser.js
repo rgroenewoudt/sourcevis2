@@ -80,7 +80,7 @@ function normalizePath(p) {
  * @returns {Promise<{commits, branches, minTime, maxTime, format, skippedLines}>}
  *
  * With the full git header, each commit also has `hash`, `parents`, `subject`
- * and `branch` (null = main). A merge lists its diff against its first parent
+ * `branch` (null = main) and `merged` (branches it introduces). A merge lists its diff against its first parent
  * in `mergeChanges`, not in `changes`: the merged commits already carry those
  * changes themselves.
  */
@@ -127,6 +127,7 @@ export async function parseLog(text, onProgress) {
           subject: g[6],
           branch: null,
           mergeChanges: [],
+          merged: [],
         };
         currentChanges = current.parents.length > 1 ? current.mergeChanges : current.changes;
         tip = current;

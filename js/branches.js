@@ -10,6 +10,18 @@ const MERGE_NAME_RES = [
   /^Merged (PR \d+)/,
 ];
 
+const MERGE_INTO_RE = / into '?([^'\s]+)'?$/;
+const TRUNK_RE = /^(?:main|master)$/;
+
+/**
+ * True when a merge only brings a branch up to date with itself or with the
+ * trunk, as `git pull` does. Its commits are not a branch of their own.
+ */
+function isPull(name, subject) {
+  if (!name) return false;
+  return TRUNK_RE.test(name) || MERGE_INTO_RE.exec(subject)?.[1] === name;
+}
+
 /** Branch name from a merge commit subject, or null when it has none. */
 export function branchNameFromSubject(subject) {
   for (const re of MERGE_NAME_RES) {
@@ -20,12 +32,13 @@ export function branchNameFromSubject(subject) {
 }
 
 /**
- * Set `commit.branch` on every commit (null = main) and return the branches.
+ * Set `commit.branch` on every commit (null = main) and `commit.merged` (the
+ * branches it introduces) on every merge, and return the branches.
  * A branch that merged into another branch has that branch as its `parent`.
  *
  * @param {Array} commits commits with `hash`, `parents` and `subject`
  * @param {object} tip the commit main ends at
- * @returns {Array<{id: number, name: string|null, parent: object|null, merge: object, commits: Array}>}
+ * @returns {Array<{id: number, name: string|null, pull: boolean, parent: object|null, merge: object, commits: Array}>}
  */
 export function assignBranches(commits, tip) {
   const byHash = new Map();
@@ -54,14 +67,17 @@ export function assignBranches(commits, tip) {
     for (const parentHash of merge.parents.slice(1)) {
       const head = byHash.get(parentHash);
       if (!head || assigned.has(head)) continue;
+      const name = branchNameFromSubject(merge.subject);
       const branch = {
         id: branches.length,
-        name: branchNameFromSubject(merge.subject),
+        name,
+        pull: isPull(name, merge.subject),
         parent: merge.branch,
         merge,
         commits: [],
       };
       branches.push(branch);
+      merge.merged.push(branch);
       const chain = claimChain(head, branch);
       for (const c of chain) if (c.parents.length > 1) nested.push(c);
       branch.commits = chain.reverse();

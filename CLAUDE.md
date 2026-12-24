@@ -63,6 +63,14 @@ Only directories participate in physics (js/layout.js); files sit on determinist
 - Deleted files enter a `dying` state for a fade animation and are reaped later (`Tree.reap`); counters (`fileCount`, `extCounts`) are decremented at D time, not reap time.
 - Empty directories are pruned upward immediately on file removal.
 
+### Branches
+
+`branches.js` derives branches from commit parents: main is the first-parent chain from the tip. `Sim.tree` is main only; `BranchTrees` holds a `Tree` + `Layout` per open branch, so use `sim.allDirs()` for anything on screen.
+
+- A branch commit changes only its branch tree. Main gets the work at the merge, from `commit.mergeChanges` (diff against first parent).
+- `pull` branches (merges of `main`/`master`, or of a branch into itself) have no tree; their commits go straight to the parent branch.
+- A merge must be processed even when its author is excluded, otherwise the work of others is lost.
+
 ### Authors
 
 Author identity key is `(email || name).toLowerCase()` — used consistently in `Sim.commitKey`, the UI author list, and avatar caching. Avatars (Gravatar SHA-256, initials-disc fallback) are cached in `avatars.js` and survive the user-map reset that happens on rebuild.
