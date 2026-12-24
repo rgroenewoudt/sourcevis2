@@ -41,7 +41,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 ## Controls
 
 - **Play/pause** button or Space bar
-- **Speed** 0.25×–8× (the full history targets ~8 minutes at 1×)
+- **Speed** 0.25×–8× (the full history takes at most ~8 minutes at 1×, unless it has very dense bursts). Quiet periods automatically play up to 6× faster
 - **Timeline** slider seeks anywhere in the history (backward seeks rebuild deterministically); click a year tick to jump to that year. The bars above it show the number of commits per week
 - **Mouse wheel** zooms, **drag** pans — this switches the camera to manual; click **Follow** (or double-click the canvas) to return to auto-follow
 - **Hover** a file, directory or label to see its full path or name; files also show the last author, date and commit subject
@@ -78,6 +78,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 | `js/placement.js` | Start positions for new directories, so physics only fine-tunes |
 | `js/sim.js` | Simulation clock, commit application, seek (forward fast-forward / backward rebuild) |
 | `js/users.js` | Author entities and beams |
+| `js/pace.js` | Plays quiet periods faster |
 | `js/feed.js` | Picks the commits shown as text |
 | `js/camera.js` | Auto-fit camera with manual override |
 | `js/renderer.js` | Canvas 2D pipeline: batched draws, culling, label budget |

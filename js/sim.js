@@ -8,6 +8,7 @@ import { Tree, FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { Layout } from './layout.js';
 import { placeNewDirs } from './placement.js';
 import { BranchTrees } from './branchtrees.js';
+import { Pace } from './pace.js';
 import { Feed } from './feed.js';
 import { authorColor } from './colors.js';
 import { UserEntity, Beam, updateUsers, expireBeams, idleAlpha, USER_IDLE_S } from './users.js';
@@ -40,6 +41,19 @@ export class Sim {
     this.beams = [];
     this.feed = new Feed();
     this.excluded = new Set(); // author keys whose commits are skipped
+    this.pace = this.createPace();
+  }
+
+  /** Pace based on the commits that show up with the current filters. */
+  createPace() {
+    const times = [];
+    for (const commit of this.commits) {
+      if (this.excluded.has(this.commitKey(commit))) continue;
+      let branch = commit.branch;
+      while (branch?.pull) branch = branch.parent;
+      if (!branch || this.showBranches) times.push(commit.time);
+    }
+    return new Pace(times, this.minTime, this.maxTime);
   }
 
   commitKey(commit) {
@@ -57,8 +71,9 @@ export class Sim {
     return new Map(ranked.map(([key], rank) => [key, authorColor(rank)]));
   }
 
+  /** Sim seconds per wall second right now. */
   rate() {
-    return this.baseRate * this.speed;
+    return this.baseRate * this.speed * this.pace.factorAt(this.simTime);
   }
 
   progress() {
@@ -322,12 +337,14 @@ export class Sim {
    */
   setExcluded(keys) {
     this.excluded = new Set(keys);
+    this.pace = this.createPace();
     this.seek(this.simTime, true);
   }
 
   /** Show or hide the trees of open branches; rebuilds at the current position. */
   setShowBranches(show) {
     this.showBranches = show;
+    this.pace = this.createPace();
     this.seek(this.simTime, true);
   }
 

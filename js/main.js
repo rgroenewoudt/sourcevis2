@@ -207,6 +207,7 @@ function tick() {
     if (wallNow - hudAt > HUD_INTERVAL_S) {
       hudAt = wallNow;
       ui.setDate(sim.simTime);
+      ui.setPace(sim.playing ? sim.pace.factorAt(sim.simTime) : 1);
       ui.setCounts(sim.tree.fileCount, sim.users.size);
       ui.setSeek(sim.progress());
       ui.setPlaying(sim.playing);

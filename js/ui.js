@@ -38,6 +38,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   const authorsList = $('authors-list');
   const btnLoad = $('btn-load');
   const hudDate = $('hud-date');
+  const hudPace = $('hud-pace');
   const hudCounts = $('hud-counts');
   const legendEl = $('legend');
   const toastEl = $('toast');
@@ -299,6 +300,10 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
     },
     setDate(unixSeconds) {
       hudDate.textContent = dateFmt.format(new Date(unixSeconds * 1000));
+    },
+    /** Shown only while a quiet period plays faster. */
+    setPace(factor) {
+      hudPace.textContent = factor >= 1.5 ? `▸▸ quiet period, ${Math.round(factor)}× faster` : '';
     },
     setCounts(files, authors) {
       hudCounts.textContent = `${files.toLocaleString()} files · ${authors.toLocaleString()} authors`;
