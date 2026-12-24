@@ -36,6 +36,11 @@ function chainName(dir) {
   return `${names[0]}/…/${dir.name}`;
 }
 
+/** Rects are [x0, y0, x1, y1]. */
+function overlapsAny(rect, others) {
+  return others.some(r => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1]);
+}
+
 export class Renderer {
   constructor(canvas, camera) {
     this.canvas = canvas;
@@ -169,14 +174,39 @@ export class Renderer {
     // ---- screen space ----
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 5. Directory labels: persistent names above each cluster, sized by
+    // 5. Author positions and names, needed first so directory labels can stay
+    //    clear of them. The most recently active author wins when names overlap.
+    const userFont = `${USER_FONT_PX}px system-ui, sans-serif`;
+    ctx.font = userFont;
+    const shown = [];
+    for (const u of sim.users.values()) {
+      if (u.alpha < 0.02) continue;
+      const [sx, sy] = cam.worldToScreen(userX(u), userY(u));
+      if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
+      shown.push({ u, sx, sy, half: AVATAR_PX / 2 * (1 + PULSE_GROW * u.pulse), hasName: false });
+    }
+    shown.sort((a, b) => b.u.lastCommitWall - a.u.lastCommitWall);
+    const nameRects = [];
+    for (const e of shown) {
+      const w = ctx.measureText(e.u.name).width;
+      const x0 = e.sx - w / 2, y0 = e.sy + e.half + 5;
+      const rect = [x0, y0, x0 + w, y0 + USER_FONT_PX];
+      e.hasName = !overlapsAny(rect, nameRects);
+      if (e.hasName) nameRects.push(rect);
+    }
+    const userRects = [...nameRects];
+    for (const { sx, sy, half } of shown) {
+      userRects.push([sx - half - 4, sy - half - 4, sx + half + 4, sy + half + 4]);
+    }
+
+    // 6. Directory labels: persistent names above each cluster, sized by
     //    depth and faded by on-screen size, so the tree structure reads even when
     //    playback is paused. Dirs with child dirs name their whole cluster
     //    (label above the subtree's bounding circle); leaf dirs label their
     //    own file ring. Recently touched dirs flash bright (and get a label
     //    even below the size threshold), then fade back; they win the label
     //    cap and collision placement, then the largest clusters. Branch names
-    //    are always shown and come first.
+    //    come first and are the only ones that may touch an author.
     const dirLabelCandidates = [];
     for (const d of sim.allDirs()) {
       if (!d.name) continue; // main root
@@ -220,13 +250,10 @@ export class Renderer {
       }
       const [sx, sy] = cam.worldToScreen(ax, topY);
       const w = ctx.measureText(name).width;
-      const x0 = sx - w / 2, y1 = sy - 3, y0 = y1 - (size + 1);
-      let clashes = false;
-      for (const r of drawnRects) {
-        if (x0 < r[2] && x0 + w > r[0] && y0 < r[3] && y1 > r[1]) { clashes = true; break; }
-      }
-      if (clashes) continue;
-      drawnRects.push([x0, y0, x0 + w, y1]);
+      const x0 = sx - w / 2, y1 = sy - 3;
+      const rect = [x0, y1 - (size + 1), x0 + w, y1];
+      if (overlapsAny(rect, drawnRects) || (!isBranch && overlapsAny(rect, userRects))) continue;
+      drawnRects.push(rect);
       const base = px >= minPx ? Math.min(cluster ? 0.65 : 0.5, 0.25 + px / 150) : 0;
       const age = wallNow - d.touchWall;
       const touchAlpha = age < DIR_TOUCH_LABEL_S ? (1 - age / DIR_TOUCH_LABEL_S) * 0.9 : 0;
@@ -237,31 +264,14 @@ export class Renderer {
       ctx.fillText(name, sx, y1);
     }
 
-    // 6. Users: avatar + colored ring + name, constant screen size. The dark
+    // 7. Users: avatar + colored ring + name, constant screen size. The dark
     //    outline keeps them readable on top of dots, beams and labels. The most
-    //    recently active author is on top and wins when names overlap.
+    //    recently active author is on top.
     ctx.lineJoin = 'round';
-    ctx.font = `${USER_FONT_PX}px system-ui, sans-serif`;
+    ctx.font = userFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const shown = [];
-    for (const u of sim.users.values()) {
-      if (u.alpha < 0.02) continue;
-      const [sx, sy] = cam.worldToScreen(userX(u), userY(u));
-      if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
-      shown.push({ u, sx, sy, hasName: false });
-    }
-    shown.sort((a, b) => b.u.lastCommitWall - a.u.lastCommitWall);
-    const nameRects = [];
-    for (const e of shown) {
-      const w = ctx.measureText(e.u.name).width;
-      const x0 = e.sx - w / 2, y0 = e.sy + AVATAR_PX / 2 + 5;
-      const x1 = x0 + w, y1 = y0 + USER_FONT_PX;
-      e.hasName = !nameRects.some(r => x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1]);
-      if (e.hasName) nameRects.push([x0, y0, x1, y1]);
-    }
-    for (const { u, sx, sy, hasName } of shown.reverse()) {
-      const half = AVATAR_PX / 2 * (1 + PULSE_GROW * u.pulse);
+    for (const { u, sx, sy, half, hasName } of shown.reverse()) {
       const avatar = getAvatar(u.key, u.email, u.initials, u.color);
       ctx.globalAlpha = u.alpha;
       ctx.beginPath();
