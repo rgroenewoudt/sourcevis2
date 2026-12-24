@@ -98,7 +98,6 @@ export class Renderer {
     for (const d of sim.allDirs()) {
       if (!d.parent) continue;
       if (!dirVisible(d) && !dirVisible(d.parent)) continue;
-      if (d.isFolded && d.blend === 0) continue;
       const path = edgePaths[Math.min(Math.max(d.level, 1), EDGES.length) - 1];
       path.moveTo(d.parent.x, d.parent.y);
       path.lineTo(d.x, d.y);
