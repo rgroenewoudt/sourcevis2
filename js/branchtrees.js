@@ -47,7 +47,7 @@ function shortLabel(name) {
 export class BranchTrees {
   /**
    * @param {Tree} mainTree
-   * @param {Map<object, Map<string, {x: number, y: number}>>} [posHints]
+   * @param {Map<object, Map<string, {x: number, y: number, extraDist: number}>>} [posHints]
    * previous dir positions per branch, see `positions()`
    */
   constructor(mainTree, posHints = null) {
@@ -162,10 +162,7 @@ export class BranchTrees {
   positions() {
     const all = new Map();
     for (const [branch, e] of this.open) {
-      if (!e.tree) continue;
-      const hints = new Map();
-      for (const d of e.tree.allDirs) hints.set(d.path, { x: d.x, y: d.y });
-      all.set(branch, hints);
+      if (e.tree) all.set(branch, e.tree.positions());
     }
     return all;
   }

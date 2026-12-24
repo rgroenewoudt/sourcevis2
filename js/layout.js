@@ -20,6 +20,31 @@ const SETTLE_SPEED = 0.6;
 const SETTLE_STEPS = 30;
 const DT = 1 / 60;
 
+/**
+ * Spring rest length between a dir and its parent. Clears the two file rings
+ * plus only a fraction of the child's subtree extent — subtrees mostly grow
+ * outward, so full bounding-circle clearance would exile deep branches far from
+ * their parent (long edges, even spread). The global pass still prevents hard
+ * file-ring overlaps. The extra distance keeps a dir on the spot placement.js
+ * found for it when there was no room closer to the parent.
+ */
+export function restLength(dir) {
+  return dir.parent.radius + dir.radius + DIR_PADDING + dir.extraDist
+    + CLUSTER * (dir.subtreeRadius - dir.radius);
+}
+
+/**
+ * Minimum distance between siblings. Fractional subtree clearance keeps
+ * branches clustered; the floor on own radii keeps sibling file rings from
+ * visually colliding.
+ */
+export function siblingDistance(a, b) {
+  return Math.max(
+    a.radius + b.radius + 12,
+    (a.subtreeRadius + b.subtreeRadius) * 0.55
+  );
+}
+
 export class Layout {
   constructor(tree) {
     this.tree = tree;
@@ -99,20 +124,14 @@ export class Layout {
     const dirs = this.dirs;
     this.computeSubtreeRadii(this.tree.root);
 
-    // Parent springs. Rest length clears the two file rings plus only a
-    // fraction of the child's subtree extent — subtrees mostly grow outward,
-    // so full bounding-circle clearance would exile deep branches far from
-    // their parent (long edges, even spread). The global pass still prevents
-    // hard file-ring overlaps.
+    // Parent springs.
     for (const d of dirs) {
       if (!d.parent || d.settled) continue;
       const dx = d.x - d.parent.x;
       const dy = d.y - d.parent.y;
       let dist = Math.sqrt((dx) * (dx) + (dy) * (dy));
       if (dist < 1) dist = 1;
-      const rest = d.parent.radius + d.radius + DIR_PADDING
-        + CLUSTER * (d.subtreeRadius - d.radius);
-      const f = SPRING_K * (rest - dist);
+      const f = SPRING_K * (restLength(d) - dist);
       d.vx += (dx / dist) * f * DT;
       d.vy += (dy / dist) * f * DT;
     }
@@ -126,13 +145,7 @@ export class Layout {
         for (let j = i + 1; j < kids.length; j++) {
           const b = kids[j];
           if (a.settled && b.settled) continue;
-          // Fractional subtree clearance keeps branches clustered; the floor
-          // on own radii keeps sibling file rings from visually colliding.
-          const minDist = Math.max(
-            a.radius + b.radius + 12,
-            (a.subtreeRadius + b.subtreeRadius) * 0.55
-          );
-          this.separate(a, b, minDist, SIBLING_PUSH);
+          this.separate(a, b, siblingDistance(a, b), SIBLING_PUSH);
         }
       }
     }

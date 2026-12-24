@@ -36,6 +36,7 @@ export class DirNode {
     this.spinPhase = (hashString(this.path) % 628) / 100; // 0..2π, stable per path
     this.radius = 10;         // radius of this dir's own file rings
     this.subtreeRadius = 10;  // radius including all descendants (updated by layout)
+    this.extraDist = 0;       // spring length added by placement.js
     this.touchWall = -Infinity;
     this.blend = 0;           // 0..1 progress of flying into the merge target
     this.mergeFiles = null;   // files of the same dir in the merge target
@@ -91,9 +92,9 @@ function reflowFiles(dir) {
 
 export class Tree {
   /**
-   * @param {Map<string, {x: number, y: number}>} [posHints] previous dir
-   * positions (path -> pos) so a rebuilt tree starts near-solved and keeps
-   * visual continuity across seeks/filter changes.
+   * @param {Map<string, {x: number, y: number, extraDist: number}>} [posHints]
+   * previous dir positions (path -> pos, see `positions()`) so a rebuilt tree
+   * starts near-solved and keeps visual continuity across seeks/filter changes.
    */
   constructor(posHints = null) {
     this.posHints = posHints;
@@ -101,6 +102,7 @@ export class Tree {
     this.allDirs = new Set([this.root]);
     this.pathMap = new Map(); // full path -> FileNode
     this.dying = new Set();
+    this.newDirs = []; // created without a position hint, see takeNewDirs()
     this.fileCount = 0;
     this.extCounts = new Map();
     this.version = 0; // bumped on dir add/remove so layout can rebuild its array
@@ -116,6 +118,9 @@ export class Tree {
         if (hint) {
           child.x = hint.x;
           child.y = hint.y;
+          child.extraDist = hint.extraDist;
+        } else {
+          this.newDirs.push(child);
         }
         dir.dirs.set(part, child);
         this.allDirs.add(child);
@@ -124,6 +129,20 @@ export class Tree {
       dir = child;
     }
     return dir;
+  }
+
+  /** Current dir positions, to use as hints for a rebuilt tree. */
+  positions() {
+    const hints = new Map();
+    for (const d of this.allDirs) hints.set(d.path, { x: d.x, y: d.y, extraDist: d.extraDist });
+    return hints;
+  }
+
+  /** Dirs that still need a start position (parents first); clears the list. */
+  takeNewDirs() {
+    const dirs = this.newDirs.filter(d => this.allDirs.has(d));
+    this.newDirs = [];
+    return dirs;
   }
 
   bumpExt(ext, delta) {

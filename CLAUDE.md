@@ -55,6 +55,7 @@ Only directories participate in physics (js/layout.js); files sit on determinist
 
 - Separation runs in two passes: pairwise among siblings (using `subtreeRadius`) and a spatial-hash global pass (using own `radius`) — this keeps cost near-linear; ~4000+ directories is the known pain threshold (main.js warns).
 - A moving directory carries its whole subtree along (also settled dirs), so each dir only solves its position relative to its parent. This needs parents before children in `Layout.dirs`; `tree.allDirs` insertion order gives that.
+- New directories get a start position in js/placement.js after each commit, using the same distances as the springs (`restLength`, `siblingDistance`). `dir.extraDist` lets the spring keep that spot; it is part of the position hints, so a rebuild keeps it too.
 - Directories **settle** (freeze) after 30 slow steps; `layout.wake(dir)` un-settles a dir, its ancestors, and their siblings after any structural change, and sets `boostUntil` (sim runs a second `step()` per frame while boosted). If you mutate tree structure or positions, you must wake the affected dirs or the layout won't respond.
 - `tree.version` is bumped on dir add/remove; `Layout.syncDirs()` rebuilds its flat array only when the version changes.
 

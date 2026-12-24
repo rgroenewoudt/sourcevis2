@@ -76,6 +76,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 | `js/branchtrees.js` | Trees of open branches: slots, placement, open/close, merge animation |
 | `js/tree.js` | Directory/file model, file lifecycle, live counters |
 | `js/layout.js` | Spring/collision physics for directories; files use deterministic orbital slots |
+| `js/placement.js` | Start positions for new directories, so physics only fine-tunes |
 | `js/sim.js` | Simulation clock, commit application, seek (forward fast-forward / backward rebuild) |
 | `js/users.js` | Author entities and beams |
 | `js/camera.js` | Auto-fit camera with manual override |

@@ -6,6 +6,7 @@
 
 import { Tree, FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { Layout } from './layout.js';
+import { placeNewDirs } from './placement.js';
 import { BranchTrees } from './branchtrees.js';
 import { UserEntity, Beam, updateUsers, expireBeams, USER_IDLE_S } from './users.js';
 import { extColor } from './colors.js';
@@ -148,7 +149,7 @@ export class Sim {
     if (!tree) return true; // hidden branch
     if (user) user.lastCommitSimTime = commit.time;
 
-    let cx = 0, cy = 0, n = 0;
+    const files = [];
     for (const change of changes) {
       if (branch && !silent && change.action === 'D' && !tree.pathMap.has(change.path)) {
         // The branch deletes a file it never touched: show it, then let it die.
@@ -158,10 +159,7 @@ export class Sim {
       const file = tree.applyChange(change.action, change.path, wallNow, silent);
       if (!file) continue;
       layout.wake(file.dir, wallNow);
-      this.fileWorldPos(file);
-      cx += file.x;
-      cy += file.y;
-      n++;
+      files.push(file);
       const flight = change.action === 'D'
         ? undefined
         : flights.find(e => e.tree.pathMap.has(change.path));
@@ -173,7 +171,15 @@ export class Sim {
         this.beams.push(new Beam(user, file, extColor(file.ext), wallNow));
       }
     }
+    placeNewDirs(tree);
     if (!user) return true;
+    let cx = 0, cy = 0;
+    const n = files.length;
+    for (const file of files) {
+      this.fileWorldPos(file);
+      cx += file.x;
+      cy += file.y;
+    }
     if (n > 0) {
       user.setTarget(cx / n, cy / n);
     } else if (!user.hasPosition) {
@@ -238,9 +244,7 @@ export class Sim {
     if (targetTime < this.simTime || forceRebuild) {
       // Warm-start the rebuilt tree with current dir positions: the layout
       // relax converges far faster and the tree keeps visual continuity.
-      const hints = new Map();
-      for (const d of this.tree.allDirs) hints.set(d.path, { x: d.x, y: d.y });
-      this.tree = new Tree(hints);
+      this.tree = new Tree(this.tree.positions());
       this.layout = new Layout(this.tree);
       this.branchTrees = new BranchTrees(this.tree, this.branchTrees.positions());
       this.cursor = 0;
