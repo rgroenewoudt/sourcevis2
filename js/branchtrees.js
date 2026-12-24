@@ -75,7 +75,8 @@ export class BranchTrees {
         const hints = this.posHints?.get(branch) ?? null;
         e.slot = slot;
         e.tree = new Tree(hints);
-        e.tree.root.name = shortLabel(branch.name || 'branch');
+        e.tree.root.title = branch.name || 'branch';
+        e.tree.root.name = shortLabel(e.tree.root.title);
         e.layout = new Layout(e.tree);
         this.slots[slot] = e;
         const at = hints?.get('') ?? this.slotPosition(e);

@@ -142,6 +142,14 @@ function endDrag(e) {
 }
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
+// Mouse position over the canvas, or null. Checked every frame, because the
+// scene also moves under a mouse that stands still.
+let pointer = null;
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') pointer = { x: e.offsetX, y: e.offsetY };
+});
+canvas.addEventListener('pointerleave', () => { pointer = null; });
+
 canvas.addEventListener('dblclick', () => {
   camera.follow();
   ui.setFollowMode(true);
@@ -172,6 +180,8 @@ function tick() {
     // clock, which freezes while paused — the frame goes fully static.
     camera.update(wallDt, sim.activeBounds(sim.animNow));
     renderer.draw(sim, sim.animNow);
+    const target = pointer && dragId === null ? renderer.pick(sim, pointer.x, pointer.y) : null;
+    ui.setTooltip(target, pointer?.x, pointer?.y);
 
     if (wallNow - hudAt > HUD_INTERVAL_S) {
       hudAt = wallNow;

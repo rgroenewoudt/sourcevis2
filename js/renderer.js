@@ -37,6 +37,7 @@ const USER_FONT_PX = 11;
 const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
 const PULSE_GROW = 0.35;
 const TEXT_OUTLINE = 'rgba(11,14,20,0.85)';
+const PICK_PX = 6; // how close the pointer must be to a dot
 const BEAM_ALPHA = 0.75;
 const BEAM_BEND = 0.12; // sideways bend as a fraction of the beam length
 const BEAM_MAX_PX = 5;
@@ -92,6 +93,7 @@ export class Renderer {
     this.camera = camera;
     this.ctx = canvas.getContext('2d');
     this.dpr = 1;
+    this.labels = []; // {dir, rect} of the directory labels in the last frame
     this.resize();
   }
 
@@ -102,6 +104,38 @@ export class Renderer {
     this.canvas.width = Math.max(1, Math.round(w * this.dpr));
     this.canvas.height = Math.max(1, Math.round(h * this.dpr));
     this.camera.setViewport(w, h);
+  }
+
+  /** File dot radius in world units. */
+  dotRadius() {
+    return Math.max(3, 1.4 / this.camera.scale);
+  }
+
+  /** The file or directory drawn at a screen position in the last frame, or null. */
+  pick(sim, sx, sy) {
+    const label = this.labels.find(({ rect: r }) => sx >= r[0] && sx <= r[2] && sy >= r[1] && sy <= r[3]);
+    if (label) return { dir: label.dir };
+    const [x, y] = this.camera.screenToWorld(sx, sy);
+    const reach = Math.max(this.dotRadius(), PICK_PX / this.camera.scale);
+    let best = null;
+    let bestDist = reach;
+    for (const dir of sim.allDirs()) {
+      const dirDist = Math.hypot(dir.x - x, dir.y - y);
+      if (dirDist > dir.radius + reach) continue;
+      if (dirDist < bestDist && !dir.isPassThrough) {
+        best = { dir };
+        bestDist = dirDist;
+      }
+      for (const file of dir.files.values()) {
+        if (sim.animNow < file.arriveWall) continue;
+        const dist = Math.hypot(file.x - x, file.y - y);
+        if (dist < bestDist) {
+          best = { dir, file };
+          bestDist = dist;
+        }
+      }
+    }
+    return best;
   }
 
   draw(sim, wallNow) {
@@ -182,7 +216,7 @@ export class Renderer {
 
     // 3. File dots, bucketed by fillStyle. Also updates cached file world
     //    positions.
-    const dotR = Math.max(3, 1.4 / s);
+    const dotR = this.dotRadius();
     //    Files dim with age; recently changed ones flash and glow.
     const glows = []; // [file, strength]
     const dimmed = Array.from({ length: DIM_STEPS + 1 }, () => new Map());
@@ -315,6 +349,7 @@ export class Renderer {
     ctx.strokeStyle = TEXT_OUTLINE;
     ctx.lineWidth = 3;
     let fontPx = 0;
+    this.labels = [];
     const drawnRects = []; // [x0, y0, x1, y1] of placed labels, larger dirs first
     for (const c of dirLabelCandidates) {
       if (drawnRects.length >= MAX_DIR_LABELS) break;
@@ -331,6 +366,7 @@ export class Renderer {
       const rect = [x0, y1 - (size + 1), x0 + w, y1];
       if (overlapsAny(rect, drawnRects) || (!isBranch && overlapsAny(rect, userRects))) continue;
       drawnRects.push(rect);
+      this.labels.push({ dir: d, rect });
       const base = px >= minPx ? Math.min(cluster ? 0.8 : 0.7, 0.45 + px / 150) : 0;
       const age = wallNow - d.touchWall;
       const touchAlpha = age < DIR_TOUCH_LABEL_S ? (1 - age / DIR_TOUCH_LABEL_S) * 0.9 : 0;

@@ -177,6 +177,7 @@ export class Sim {
       const isNew = !tree.pathMap.has(change.path);
       const file = tree.applyChange(change.action, change.path, wallNow, silent);
       if (!file) continue;
+      file.lastCommit = commit;
       layout.wake(file.dir, wallNow);
       files.push(file);
       const flight = change.action === 'D'

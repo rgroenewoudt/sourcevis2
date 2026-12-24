@@ -21,6 +21,7 @@ export class FileNode {
     this.state = 'alive'; // 'alive' | 'dying'
     this.lastAction = 'A';
     this.lastActionWall = -Infinity;
+    this.lastCommit = null;
     this.arriveWall = -Infinity; // hidden until then: a merge is flying it in
   }
 }
@@ -28,6 +29,7 @@ export class FileNode {
 export class DirNode {
   constructor(name, parent) {
     this.name = name;
+    this.title = name; // full name, when `name` is shortened for its label
     this.parent = parent;
     this.dirs = new Map();
     this.files = new Map();

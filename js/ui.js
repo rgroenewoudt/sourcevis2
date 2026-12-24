@@ -1,6 +1,7 @@
 // DOM layer: controls, HUD, legend, empty state, drag-drop, toasts.
 // Communicates upward only via the callbacks passed to initUI.
 
+const TOOLTIP_GAP = 14; // distance from the pointer
 const YEAR_LABEL_PX = 32; // minimum room for one year label on the timeline
 
 const GIT_COMMAND = 'git log --since=5.years --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
@@ -29,6 +30,9 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   const hudCounts = $('hud-counts');
   const legendEl = $('legend');
   const toastEl = $('toast');
+  const tooltip = $('tooltip');
+  const tooltipTitle = $('tooltip-title');
+  const tooltipDetail = $('tooltip-detail');
 
   $('git-command').textContent = GIT_COMMAND;
   $('btn-copy').addEventListener('click', async () => {
@@ -157,8 +161,31 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   let lastLegendKey = '';
   const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
+  /** Show what `renderer.pick()` found next to the pointer; null hides it. */
+  function setTooltip(target, x, y) {
+    tooltip.classList.toggle('hidden', !target);
+    if (!target) return;
+    const { dir, file } = target;
+    let title, detail;
+    if (file) {
+      const c = file.lastCommit;
+      title = dir.path ? `${dir.path}/${file.name}` : file.name;
+      detail = [`${c.authorName} · ${dateFmt.format(new Date(c.time * 1000))}`, c.subject].filter(Boolean).join('\n');
+    } else {
+      title = dir.path || dir.title || '/';
+      detail = `${dir.files.size.toLocaleString()} files · ${dir.dirs.size.toLocaleString()} subdirectories`;
+    }
+    if (tooltipTitle.textContent !== title) tooltipTitle.textContent = title;
+    if (tooltipDetail.textContent !== detail) tooltipDetail.textContent = detail;
+    const w = tooltip.offsetWidth, h = tooltip.offsetHeight;
+    const left = x + TOOLTIP_GAP + w > window.innerWidth ? x - TOOLTIP_GAP - w : x + TOOLTIP_GAP;
+    const top = y + TOOLTIP_GAP + h > window.innerHeight ? y - TOOLTIP_GAP - h : y + TOOLTIP_GAP;
+    tooltip.style.transform = `translate(${Math.max(0, left)}px, ${Math.max(0, top)}px)`;
+  }
+
   return {
     toast,
+    setTooltip,
     getSpeed,
     getShowBranches,
     showEmptyState(show) {
