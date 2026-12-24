@@ -22,6 +22,7 @@ export class FileNode {
     this.lastAction = 'A';
     this.lastActionWall = -Infinity;
     this.lastCommit = null;
+    this.changeCount = 0;
     this.arriveWall = -Infinity; // hidden until then: a merge is flying it in
   }
 }
@@ -218,6 +219,7 @@ export class Tree {
       this.fileCount++;
       this.bumpExt(file.ext, 1);
     }
+    file.changeCount++;
     file.lastAction = action;
     file.lastActionWall = silent ? -Infinity : wallNow;
     if (!silent) file.dir.touchWall = wallNow;

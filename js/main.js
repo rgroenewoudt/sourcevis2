@@ -5,7 +5,7 @@ import { decodeLog, parseLog } from './parser.js';
 import { Sim } from './sim.js';
 import { Camera } from './camera.js';
 import { Renderer } from './renderer.js';
-import { extColor } from './colors.js';
+import { extColor, heatStep, HEAT_STEPS } from './colors.js';
 import { initUI } from './ui.js';
 
 const LEGEND_MAX = 12;
@@ -44,6 +44,10 @@ const ui = initUI({
   },
   onShowBranches(show) {
     if (sim) sim.setShowBranches(show);
+  },
+  onHeatmap(on) {
+    renderer.heatmap = on;
+    legendAt = 0;
   },
   onAuthorsChange(excludedKeys) {
     if (!sim) return;
@@ -164,6 +168,22 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('resize', () => renderer.resize());
 
+function extLegend() {
+  return [...sim.tree.extCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, LEGEND_MAX)
+    .map(([ext, count]) => ({ label: ext || '(none)', color: extColor(ext), count }));
+}
+
+/** Number of files per heatmap step, most changed first. */
+function heatLegend() {
+  const steps = HEAT_STEPS.map(({ label, color }) => ({ label: `${label}×`, color, count: 0 }));
+  for (const file of sim.tree.pathMap.values()) {
+    if (file.state === 'alive') steps[heatStep(file.changeCount)].count++;
+  }
+  return steps.reverse();
+}
+
 // ---- main loop ----
 let prevWall = performance.now() / 1000;
 let hudAt = 0;
@@ -193,11 +213,7 @@ function tick() {
     }
     if (wallNow - legendAt > LEGEND_INTERVAL_S) {
       legendAt = wallNow;
-      const ranked = [...sim.tree.extCounts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, LEGEND_MAX)
-        .map(([ext, count]) => ({ ext: ext || '(none)', color: extColor(ext), count }));
-      ui.setLegend(ranked);
+      ui.setLegend(renderer.heatmap ? heatLegend() : extLegend());
     }
   }
   requestAnimationFrame(tick);

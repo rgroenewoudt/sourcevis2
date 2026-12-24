@@ -47,6 +47,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 - **Hover** a file, directory or label to see its full path or name; files also show the last author, date and commit subject
 - **Authors** opens a panel listing every author by commit count; unchecking an author skips their commits entirely — the tree is rebuilt at the current position as if those commits never existed (handy for hiding bots and build-service accounts). Authors are identified by email, so the same person may appear once per email address they committed with.
 - **Branches** (off by default) shows open branches and PRs. When off, their work only shows up in the main tree at the merge. When on, each open branch gets its own small tree beside the main tree, with only the files it touched. When the branch is merged, its tree flies into the main tree and the files land in their place there. At most 8 open branch trees are visible; other branches only show up through their merge.
+- **Heatmap** colors files by how often they changed instead of by extension, to find hotspots. A renamed file starts at 1 again, and so does a file from before the start of the log
 - The legend (top right) shows the top 12 live file extensions
 
 ## Notes & limitations

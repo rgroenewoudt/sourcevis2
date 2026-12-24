@@ -34,6 +34,20 @@ export function extColor(ext) {
   return `hsl(${hue} 65% 62%)`;
 }
 
+// Heatmap: one hue from dark to light. Every step doubles the number of changes.
+const HEAT_COLORS = ['#5b3a1e', '#83491a', '#ad5a14', '#d5710f', '#f0932b', '#fabb62', '#ffe6b8'];
+
+export const HEAT_STEPS = HEAT_COLORS.map((color, i) => {
+  const from = 2 ** i;
+  const isLast = i === HEAT_COLORS.length - 1;
+  return { color, label: isLast ? `${from}+` : from === 1 ? '1' : `${from}–${from * 2 - 1}` };
+});
+
+/** Index in HEAT_STEPS for a file with this many changes. */
+export function heatStep(changeCount) {
+  return Math.min(HEAT_STEPS.length - 1, Math.floor(Math.log2(Math.max(1, changeCount))));
+}
+
 const GOLDEN_ANGLE = 137.508;
 const AUTHOR_LIGHTNESS = [0.7, 0.82, 0.58];
 

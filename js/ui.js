@@ -16,7 +16,7 @@ function countFiles(dir) {
   return count;
 }
 
-export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowBranches, onAuthorsChange }) {
+export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowBranches, onHeatmap, onAuthorsChange }) {
   const $ = (id) => document.getElementById(id);
   const emptyState = $('empty-state');
   const fileInput = $('file-input');
@@ -117,6 +117,13 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   showBranches.addEventListener('click', () => {
     showBranches.setAttribute('aria-pressed', String(!getShowBranches()));
     onShowBranches(getShowBranches());
+  });
+  const btnHeatmap = $('btn-heatmap');
+  btnHeatmap.addEventListener('click', () => {
+    const on = btnHeatmap.getAttribute('aria-pressed') !== 'true';
+    btnHeatmap.setAttribute('aria-pressed', String(on));
+    $('legend-title').classList.toggle('hidden', !on);
+    onHeatmap(on);
   });
   btnLoad.addEventListener('click', () => fileInput.click());
 
@@ -222,7 +229,8 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
     if (file) {
       const c = file.lastCommit;
       title = dir.path ? `${dir.path}/${file.name}` : file.name;
-      detail = [`${c.authorName} · ${dateFmt.format(new Date(c.time * 1000))}`, c.subject].filter(Boolean).join('\n');
+      const changes = `${file.changeCount.toLocaleString()} change${file.changeCount === 1 ? '' : 's'}`;
+      detail = [`${c.authorName} · ${dateFmt.format(new Date(c.time * 1000))} · ${changes}`, c.subject].filter(Boolean).join('\n');
     } else {
       title = dir.path || dir.title || '/';
       detail = `${countFiles(dir).toLocaleString()} files`;
@@ -261,9 +269,9 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
     setCounts(files, authors) {
       hudCounts.textContent = `${files.toLocaleString()} files · ${authors.toLocaleString()} authors`;
     },
-    /** entries: [{ext, color, count}] — cheap diff: only rewrite when ranking changes. */
+    /** entries: [{label, color, count}] — cheap diff: only rewrite when ranking changes. */
     setLegend(entries) {
-      const key = entries.map(e => e.ext + e.count).join(',');
+      const key = entries.map(e => `${e.label}:${e.count}`).join(',');
       if (key === lastLegendKey) return;
       lastLegendKey = key;
       legendEl.innerHTML = '';
@@ -274,7 +282,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
         dot.className = 'legend-dot';
         dot.style.background = e.color;
         const label = document.createElement('span');
-        label.textContent = e.ext;
+        label.textContent = e.label;
         const count = document.createElement('span');
         count.className = 'legend-count';
         count.textContent = e.count.toLocaleString();

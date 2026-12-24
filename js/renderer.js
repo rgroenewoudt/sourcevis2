@@ -3,7 +3,7 @@
 // and constant-size. File dots are batched into one fill() per
 // color/alpha-band bucket to minimize state changes. All HUD text is DOM.
 
-import { extColor } from './colors.js';
+import { extColor, heatStep, HEAT_STEPS } from './colors.js';
 import { getAvatar } from './avatars.js';
 import { FILE_FLASH_S, FILE_DEATH_S } from './sim.js';
 import { BEAM_S, HOVER_DIST } from './users.js';
@@ -93,6 +93,7 @@ export class Renderer {
     this.camera = camera;
     this.ctx = canvas.getContext('2d');
     this.dpr = 1;
+    this.heatmap = false; // color files by number of changes instead of extension
     this.labels = []; // {dir, rect} of the directory labels in the last frame
     this.resize();
   }
@@ -217,8 +218,8 @@ export class Renderer {
     // 3. File dots, bucketed by fillStyle. Also updates cached file world
     //    positions.
     const dotR = this.dotRadius();
-    //    Files dim with age; recently changed ones flash and glow.
-    const glows = []; // [file, strength]
+    //    Files dim with age (not in the heatmap); recently changed ones flash and glow.
+    const glows = []; // [file, color, strength]
     const dimmed = Array.from({ length: DIM_STEPS + 1 }, () => new Map());
     const overlay = new Map(); // dying files and flashes
     const pushDot = (buckets, style, x, y) => { // buckets: fillStyle -> [x, y, ...]
@@ -236,8 +237,11 @@ export class Renderer {
           const fade = Math.max(0, 1 - age / FILE_DEATH_S);
           pushDot(overlay, `rgba(${DYING_COLOR},${(Math.round(fade * 8) / 8).toFixed(3)})`, x, y);
         } else {
-          pushDot(dimmed[dimStep(age)], file.color || (file.color = extColorOf(file)), x, y);
-          if (age >= 0 && age < GLOW_S) glows.push([file, 1 - age / GLOW_S]);
+          const color = this.heatmap
+            ? HEAT_STEPS[heatStep(file.changeCount)].color
+            : file.color || (file.color = extColorOf(file));
+          pushDot(dimmed[this.heatmap ? 0 : dimStep(age)], color, x, y);
+          if (age >= 0 && age < GLOW_S) glows.push([file, color, 1 - age / GLOW_S]);
           if (age >= 0 && age < FILE_FLASH_S) {
             const flash = Math.round((1 - age / FILE_FLASH_S) * 8) / 8;
             if (flash > 0) pushDot(overlay, `rgba(255,255,255,${flash.toFixed(3)})`, x, y);
@@ -258,9 +262,9 @@ export class Renderer {
       }
     };
     const glowR = dotR * GLOW_RADIUS;
-    for (const [file, strength] of glows) {
+    for (const [file, color, strength] of glows) {
       ctx.globalAlpha = strength;
-      ctx.drawImage(glowSprite(file.color), file.x - glowR, file.y - glowR, glowR * 2, glowR * 2);
+      ctx.drawImage(glowSprite(color), file.x - glowR, file.y - glowR, glowR * 2, glowR * 2);
     }
     for (let step = DIM_STEPS; step >= 0; step--) { // brightest on top
       ctx.globalAlpha = 1 - (1 - DIM_ALPHA) * step / DIM_STEPS;
