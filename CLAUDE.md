@@ -69,6 +69,7 @@ Only directories participate in physics (js/layout.js); files sit on determinist
 
 - A branch commit changes only its branch tree. Main gets the work at the merge, from `commit.mergeChanges` (diff against first parent).
 - `pull` branches (merges of `main`/`master`, or of a branch into itself) have no tree; their commits go straight to the parent branch.
+- A merged tree frees its slot at once and flies into its target for 2 s (`BranchTrees.merging`). This is animation only: tree state is already final, files the target did not have are just hidden until `file.arriveWall`. Keep it that way, otherwise live playback and seek give different results.
 - A merge must be processed even when its author is excluded, otherwise the work of others is lost.
 
 ### Authors

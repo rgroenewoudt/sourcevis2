@@ -3,6 +3,10 @@
 // branch's first commit and closes when the branch is merged. The number of
 // visible trees is capped; a branch that opens while all slots are taken stays
 // hidden and only shows up through its merge.
+//
+// A merged tree gives up its slot at once and then flies into the tree it was
+// merged into. That flight is animation only: it never decides which branches
+// are visible, so a seek can leave it out.
 
 import { Tree } from './tree.js';
 import { Layout } from './layout.js';
@@ -11,7 +15,27 @@ const SLOTS = 8;
 const SLOT_ORDER = [0, 4, 2, 6, 1, 5, 3, 7]; // fill opposite sides first
 const SLOT_HALF_ANGLE_SIN = Math.sin(Math.PI / SLOTS);
 const GAP = 60;
+const MAX_MERGING = 8;
+const MERGE_HOLD_S = 0.5; // stand still first, so short-lived branches are seen
+const MERGE_FLY_S = 1.5;
 const FOLLOW = 2.5; // how fast a tree follows its slot as the main tree grows
+
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2);
+
+/**
+ * Put a dir and its subtree at fraction k of the way to its counterpart.
+ * Dirs the target does not have collapse into their nearest known ancestor.
+ */
+function blendDir(dir, to, exact, k) {
+  dir.x = dir.fromX + (to.x - dir.fromX) * k;
+  dir.y = dir.fromY + (to.y - dir.fromY) * k;
+  dir.blend = k;
+  dir.mergeFiles = exact ? to.files : null;
+  for (const child of dir.dirs.values()) {
+    const match = exact ? to.dirs.get(child.name) : undefined;
+    blendDir(child, match ?? to, match !== undefined, k);
+  }
+}
 
 export class BranchTrees {
   /**
@@ -25,6 +49,8 @@ export class BranchTrees {
     this.open = new Map(); // branch -> entry; `tree` is null when hidden
     this.closed = new Set();
     this.slots = new Array(SLOTS).fill(null);
+    this.nextSlot = 0; // index in SLOT_ORDER; rotates so new trees spread out
+    this.merging = []; // entries flying into `into`, landing at `arriveWall`
   }
 
   /** Entry for a branch, opened on first use. Null once it is merged. */
@@ -34,8 +60,8 @@ export class BranchTrees {
     if (!e) {
       e = { tree: null, layout: null, slot: -1, touched: new Set() };
       this.open.set(branch, e);
-      const slot = SLOT_ORDER.find(i => !this.slots[i]);
-      if (slot !== undefined) {
+      const slot = this.takeSlot();
+      if (slot >= 0) {
         const hints = this.posHints?.get(branch) ?? null;
         e.slot = slot;
         e.tree = new Tree(hints);
@@ -50,6 +76,16 @@ export class BranchTrees {
     return e;
   }
 
+  takeSlot() {
+    for (let i = 0; i < SLOTS; i++) {
+      const n = (this.nextSlot + i) % SLOTS;
+      if (this.slots[SLOT_ORDER[n]]) continue;
+      this.nextSlot = (n + 1) % SLOTS;
+      return SLOT_ORDER[n];
+    }
+    return -1;
+  }
+
   /** Close a merged branch. Returns its entry, or null if it was never open. */
   close(branch) {
     const e = this.open.get(branch) ?? null;
@@ -59,8 +95,60 @@ export class BranchTrees {
     return e;
   }
 
+  /**
+   * Let a closed entry fly into `into` (anything with a `tree`). Returns false
+   * when it just disappears: a hidden tree, or too many flights already.
+   */
+  startMerge(e, into, wallNow) {
+    if (e.tree && into.tree && this.merging.length < MAX_MERGING) {
+      e.into = into;
+      e.arriveWall = wallNow + MERGE_HOLD_S + MERGE_FLY_S;
+      e.flying = false;
+      this.merging.push(e);
+      return true;
+    }
+    // Flights that were heading for this tree continue to its own target.
+    for (const m of this.merging) if (m.into === e) m.into = into;
+    this.merging = this.merging.filter(m => m.into.tree);
+    return false;
+  }
+
+  updateMerging(wallNow) {
+    this.merging = this.merging.filter(e => wallNow < e.arriveWall);
+    for (const e of this.merging) {
+      const t = 1 - (e.arriveWall - wallNow) / MERGE_FLY_S;
+      if (t < 0) continue;
+      if (!e.flying) {
+        e.flying = true;
+        for (const d of e.tree.allDirs) {
+          d.fromX = d.x;
+          d.fromY = d.y;
+        }
+      }
+      blendDir(e.tree.root, e.into.tree.root, true, easeInOut(t));
+      e.layout.computeSubtreeRadii(e.tree.root);
+    }
+  }
+
+  /** Land all flights now. */
+  finishMerges() {
+    for (const e of this.merging) {
+      for (const path of e.tree.pathMap.keys()) {
+        const file = e.into.tree.pathMap.get(path);
+        if (file) file.arriveWall = -Infinity;
+      }
+    }
+    this.merging = [];
+  }
+
+  /** Entries of open branches that have a tree. */
   visible() {
     return this.slots.filter(Boolean);
+  }
+
+  /** Every entry on screen, including merged trees still in flight. */
+  onScreen() {
+    return [...this.visible(), ...this.merging];
   }
 
   /** Dir positions per visible branch, to warm-start a rebuild. */

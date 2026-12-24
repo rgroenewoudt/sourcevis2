@@ -65,9 +65,20 @@ export class Sim {
   }
 
   fileWorldPos(file) {
+    const dir = file.dir;
     const r = FILE_RING_BASE + file.slotRing * FILE_RING_STEP;
-    file.x = file.dir.x + Math.cos(file.slotAngle) * r;
-    file.y = file.dir.y + Math.sin(file.slotAngle) * r;
+    let ox = Math.cos(file.slotAngle) * r;
+    let oy = Math.sin(file.slotAngle) * r;
+    if (dir.blend > 0) {
+      // Flying into a merge target: shift to the slot the file has there, or
+      // to the dir center when the target does not have it.
+      const to = dir.mergeFiles?.get(file.name);
+      const toR = to ? FILE_RING_BASE + to.slotRing * FILE_RING_STEP : 0;
+      ox += ((to ? Math.cos(to.slotAngle) * toR : 0) - ox) * dir.blend;
+      oy += ((to ? Math.sin(to.slotAngle) * toR : 0) - oy) * dir.blend;
+    }
+    file.x = dir.x + ox;
+    file.y = dir.y + oy;
     return file;
   }
 
@@ -81,18 +92,19 @@ export class Sim {
     return u;
   }
 
-  /** Every dir on screen: the main tree plus the open branch trees. */
+  /** Every dir on screen: the main tree plus all branch trees. */
   *allDirs() {
     yield* this.tree.allDirs;
-    for (const { tree } of this.branchTrees.visible()) yield* tree.allDirs;
+    for (const { tree } of this.branchTrees.onScreen()) yield* tree.allDirs;
   }
 
   /**
    * Close the branches a merge introduces and return the changes the merge
    * brings into its own branch. While authors are excluded, those are limited
    * to paths that the remaining authors touched on the merged branches.
+   * Entries that fly into the target are added to `flights`.
    */
-  mergeBranches(commit, target) {
+  mergeBranches(commit, target, wallNow, silent, flights) {
     const branches = commit.merged.filter(b => !b.pull);
     // Without a merged branch this is a pull or a merge of the parent branch.
     // On main it can still carry changes, unless the pulled commits did.
@@ -103,6 +115,7 @@ export class Sim {
       const closed = this.branchTrees.close(branch);
       if (!closed) continue;
       for (const path of closed.touched) touched.add(path);
+      if (!silent && this.branchTrees.startMerge(closed, target, wallNow)) flights.push(closed);
     }
     if (this.excluded.size === 0) return commit.mergeChanges;
     for (const path of touched) target.touched?.add(path);
@@ -123,9 +136,10 @@ export class Sim {
     if (branch && !isExcluded && this.excluded.size > 0) {
       for (const change of commit.changes) target.touched.add(change.path);
     }
+    const flights = [];
     let changes = isExcluded ? [] : commit.changes;
     if (commit.mergeChanges?.length > 0 || commit.merged?.length > 0) {
-      changes = this.mergeBranches(commit, target);
+      changes = this.mergeBranches(commit, target, wallNow, silent, flights);
     }
     if (isExcluded && changes.length === 0) return false;
 
@@ -140,6 +154,7 @@ export class Sim {
         // The branch deletes a file it never touched: show it, then let it die.
         tree.applyChange('A', change.path, wallNow, true);
       }
+      const isNew = !tree.pathMap.has(change.path);
       const file = tree.applyChange(change.action, change.path, wallNow, silent);
       if (!file) continue;
       layout.wake(file.dir, wallNow);
@@ -147,7 +162,14 @@ export class Sim {
       cx += file.x;
       cy += file.y;
       n++;
-      if (!silent && user) {
+      const flight = change.action === 'D'
+        ? undefined
+        : flights.find(e => e.tree.pathMap.has(change.path));
+      if (flight) {
+        // The flight replaces the beam: flash on landing.
+        file.lastActionWall = flight.arriveWall;
+        if (isNew) file.arriveWall = flight.arriveWall;
+      } else if (!silent && user) {
         this.beams.push(new Beam(user, file, extColor(file.ext), wallNow));
       }
     }
@@ -185,18 +207,21 @@ export class Sim {
       }
       if (this.cursor >= this.commits.length && this.simTime >= this.maxTime) {
         this.simTime = this.maxTime;
-        this.playing = false;
-        this.ended = true;
+        if (this.branchTrees.merging.length === 0) {
+          this.playing = false;
+          this.ended = true;
+        }
       }
     }
-    for (const { tree, layout } of [this, ...this.branchTrees.visible()]) {
+    for (const { tree, layout, flying } of [this, ...this.branchTrees.onScreen()]) {
       tree.reap(wallNow, FILE_DEATH_S);
-      if (this.playing) {
+      if (this.playing && !flying) {
         layout.step();
         if (wallNow < layout.boostUntil) layout.step(); // faster convergence after changes
       }
     }
     this.branchTrees.follow(animDt);
+    this.branchTrees.updateMerging(wallNow);
     updateUsers(this.users, wallNow, animDt);
     expireBeams(this.beams, wallNow);
   }
@@ -208,6 +233,7 @@ export class Sim {
    */
   seek(targetTime, forceRebuild = false) {
     const wallNow = this.animNow;
+    this.branchTrees.finishMerges();
     targetTime = Math.max(this.minTime, Math.min(this.maxTime, targetTime));
     if (targetTime < this.simTime || forceRebuild) {
       // Warm-start the rebuilt tree with current dir positions: the layout

@@ -49,7 +49,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 - **Timeline** slider seeks anywhere in the history (backward seeks rebuild deterministically)
 - **Mouse wheel** zooms, **drag** pans — this switches the camera to manual; click **Follow** (or double-click the canvas) to return to auto-follow
 - **Authors** opens a panel listing every author by commit count; unchecking an author skips their commits entirely — the tree is rebuilt at the current position as if those commits never existed (handy for hiding bots and build-service accounts). Authors are identified by email, so the same person may appear once per email address they committed with.
-- Each open **branch** gets its own small tree beside the main tree, with only the files it touched. When the branch is merged, the tree disappears and the main tree gets the changes. At most 8 branch trees are visible; other branches only show up through their merge.
+- Each open **branch** gets its own small tree beside the main tree, with only the files it touched. When the branch is merged, its tree flies into the main tree and the files land in their place there. At most 8 open branch trees are visible; other branches only show up through their merge.
 - The legend (top right) shows the top 12 live file extensions
 
 ## Notes & limitations
@@ -66,7 +66,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 | `js/main.js` | Composition root, rAF loop, canvas input (zoom/pan) |
 | `js/parser.js` | Tolerant chunked parsing of both log formats |
 | `js/branches.js` | Derives branches from commit parents |
-| `js/branchtrees.js` | Trees of open branches: slots, placement, open/close |
+| `js/branchtrees.js` | Trees of open branches: slots, placement, open/close, merge animation |
 | `js/tree.js` | Directory/file model, file lifecycle, live counters |
 | `js/layout.js` | Spring/collision physics for directories; files use deterministic orbital slots |
 | `js/sim.js` | Simulation clock, commit application, seek (forward fast-forward / backward rebuild) |

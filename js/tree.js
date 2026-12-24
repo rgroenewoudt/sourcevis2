@@ -21,6 +21,7 @@ export class FileNode {
     this.state = 'alive'; // 'alive' | 'dying'
     this.lastAction = 'A';
     this.lastActionWall = -Infinity;
+    this.arriveWall = -Infinity; // hidden until then: a merge is flying it in
   }
 }
 
@@ -36,6 +37,10 @@ export class DirNode {
     this.radius = 10;         // radius of this dir's own file rings
     this.subtreeRadius = 10;  // radius including all descendants (updated by layout)
     this.touchWall = -Infinity;
+    this.blend = 0;           // 0..1 progress of flying into the merge target
+    this.mergeFiles = null;   // files of the same dir in the merge target
+    this.fromX = 0;           // position where that flight started
+    this.fromY = 0;
     this.settled = false;
     this.settleCount = 0;
     this.vx = 0;

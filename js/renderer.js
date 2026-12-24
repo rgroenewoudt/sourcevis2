@@ -3,7 +3,6 @@
 // and constant-size. File dots are batched into one fill() per
 // color/alpha-band bucket to minimize state changes. All HUD text is DOM.
 
-import { FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { extColor } from './colors.js';
 import { getAvatar } from './avatars.js';
 import { FILE_FLASH_S, FILE_DEATH_S } from './sim.js';
@@ -11,7 +10,7 @@ import { BEAM_S } from './users.js';
 
 const BG = '#0b0e14';
 const EDGE_STYLE = 'rgba(255,255,255,0.10)';
-const BRANCH_LABEL_STYLE = 'rgba(110,168,255,0.95)';
+const BRANCH_LABEL_COLOR = '110,168,255';
 const DYING_COLOR = '224,64,64';
 const DIR_TOUCH_LABEL_S = 4;
 const MAX_DIR_LABELS = 120;
@@ -106,16 +105,15 @@ export class Renderer {
     for (const dir of sim.allDirs()) {
       if (dir.files.size === 0 || !dirVisible(dir)) continue;
       for (const file of dir.files.values()) {
-        const r = FILE_RING_BASE + file.slotRing * FILE_RING_STEP;
-        const x = file.x = dir.x + Math.cos(file.slotAngle) * r;
-        const y = file.y = dir.y + Math.sin(file.slotAngle) * r;
+        const { x, y } = sim.fileWorldPos(file);
+        if (wallNow < file.arriveWall) continue;
         const age = wallNow - file.lastActionWall;
         if (file.state === 'dying') {
           const fade = Math.max(0, 1 - age / FILE_DEATH_S);
           pushDot(`rgba(${DYING_COLOR},${(Math.round(fade * 8) / 8).toFixed(3)})`, x, y);
         } else {
           pushDot(file.color || (file.color = extColorOf(file)), x, y);
-          if (age < FILE_FLASH_S) {
+          if (age >= 0 && age < FILE_FLASH_S) {
             const flash = Math.round((1 - age / FILE_FLASH_S) * 8) / 8;
             if (flash > 0) pushDot(`rgba(255,255,255,${flash.toFixed(3)})`, x, y);
           }
@@ -158,6 +156,7 @@ export class Renderer {
     for (const d of sim.allDirs()) {
       if (!d.name) continue; // main root
       const isBranch = !d.parent;
+      if (d.blend > 0 && !isBranch) continue; // the merge target labels these
       const cluster = isBranch || d.dirs.size > 0;
       // Anchor: top-center of the cluster's exact subtree AABB, or of the
       // dir's own file ring for leaf dirs.
@@ -207,7 +206,9 @@ export class Renderer {
       const age = wallNow - d.touchWall;
       const touchAlpha = age < DIR_TOUCH_LABEL_S ? (1 - age / DIR_TOUCH_LABEL_S) * 0.9 : 0;
       const alpha = Math.max(base, touchAlpha);
-      ctx.fillStyle = isBranch ? BRANCH_LABEL_STYLE : `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.fillStyle = isBranch
+        ? `rgba(${BRANCH_LABEL_COLOR},${(0.95 * (1 - d.blend)).toFixed(3)})`
+        : `rgba(255,255,255,${alpha.toFixed(3)})`;
       ctx.fillText(d.name, sx, y1);
     }
 
