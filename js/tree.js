@@ -45,6 +45,8 @@ export class DirNode {
     this.settleCount = 0;
     this.vx = 0;
     this.vy = 0;
+    this.moveX = 0;           // displacement in the current layout step
+    this.moveY = 0;
     if (parent) {
       // Seed outward: continue the grandparent->parent direction with a
       // stable hash-based fan-out, so a freshly rebuilt tree starts roughly

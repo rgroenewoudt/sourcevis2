@@ -54,6 +54,7 @@ Forward seeks are the same silent replay without the rebuild.
 Only directories participate in physics (js/layout.js); files sit on deterministic orbital rings around their directory, computed in `tree.js`'s `reflowFiles` and turned into world coordinates by `Sim.fileWorldPos`. Key mechanics:
 
 - Separation runs in two passes: pairwise among siblings (using `subtreeRadius`) and a spatial-hash global pass (using own `radius`) — this keeps cost near-linear; ~4000+ directories is the known pain threshold (main.js warns).
+- A moving directory carries its whole subtree along (also settled dirs), so each dir only solves its position relative to its parent. This needs parents before children in `Layout.dirs`; `tree.allDirs` insertion order gives that.
 - Directories **settle** (freeze) after 30 slow steps; `layout.wake(dir)` un-settles a dir, its ancestors, and their siblings after any structural change, and sets `boostUntil` (sim runs a second `step()` per frame while boosted). If you mutate tree structure or positions, you must wake the affected dirs or the layout won't respond.
 - `tree.version` is bumped on dir add/remove; `Layout.syncDirs()` rebuilds its flat array only when the version changes.
 

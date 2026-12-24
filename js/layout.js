@@ -172,9 +172,18 @@ export class Layout {
       }
     }
 
-    // Integrate (root stays pinned at the origin).
+    // Integrate (root stays pinned). A dir carries its whole subtree along, so
+    // every dir only has to solve its position relative to its parent. Relies
+    // on parents coming before their children in `dirs`.
     for (const d of dirs) {
-      if (!d.parent || d.settled) continue;
+      if (!d.parent) continue;
+      d.moveX = d.parent.moveX;
+      d.moveY = d.parent.moveY;
+      if (d.settled) {
+        d.x += d.moveX;
+        d.y += d.moveY;
+        continue;
+      }
       d.vx *= damping;
       d.vy *= damping;
       const speed = Math.sqrt((d.vx) * (d.vx) + (d.vy) * (d.vy));
@@ -182,8 +191,10 @@ export class Layout {
         d.vx *= MAX_SPEED / speed;
         d.vy *= MAX_SPEED / speed;
       }
-      d.x += d.vx * DT;
-      d.y += d.vy * DT;
+      d.moveX += d.vx * DT;
+      d.moveY += d.vy * DT;
+      d.x += d.moveX;
+      d.y += d.moveY;
       if (speed < SETTLE_SPEED) {
         if (++d.settleCount >= SETTLE_STEPS) {
           d.settled = true;
