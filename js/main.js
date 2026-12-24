@@ -63,6 +63,7 @@ async function loadFile(file) {
     const parsed = await parseLog(text, (f) => ui.setParseProgress(f));
     ui.setParseProgress(null);
     if (parsed.commits.length === 0) {
+      ui.showEmptyState(!sim);
       ui.toast('No commits found — is this the output of the git log command above?');
       return;
     }
@@ -97,6 +98,7 @@ async function loadFile(file) {
     }
   } catch (err) {
     ui.setParseProgress(null);
+    ui.showEmptyState(!sim);
     ui.toast(`Failed to load file: ${err.message}`);
   }
 }
