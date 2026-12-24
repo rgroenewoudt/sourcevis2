@@ -113,17 +113,17 @@ canvas.addEventListener('wheel', (e) => {
   ui.setFollowMode(false);
 }, { passive: false });
 
-let dragging = false, lastX = 0, lastY = 0, moved = 0;
+let dragId = null, lastX = 0, lastY = 0, moved = 0;
 canvas.addEventListener('pointerdown', (e) => {
-  if (!sim) return;
-  dragging = true;
+  if (!sim || dragId !== null) return;
+  dragId = e.pointerId;
   moved = 0;
   lastX = e.clientX;
   lastY = e.clientY;
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
+  if (e.pointerId !== dragId) return;
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
   moved += Math.abs(dx) + Math.abs(dy);
@@ -134,7 +134,11 @@ canvas.addEventListener('pointermove', (e) => {
   lastX = e.clientX;
   lastY = e.clientY;
 });
-canvas.addEventListener('pointerup', () => { dragging = false; });
+function endDrag(e) {
+  if (e.pointerId === dragId) dragId = null;
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('dblclick', () => {
   camera.follow();
   ui.setFollowMode(true);

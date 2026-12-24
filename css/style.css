@@ -16,6 +16,7 @@ html, body {
   height: 100%;
   display: block;
   cursor: grab;
+  touch-action: pinch-zoom;
 }
 #viz:active { cursor: grabbing; }
 
