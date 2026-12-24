@@ -191,8 +191,11 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
         dot.className = 'legend-dot';
         dot.style.background = e.color;
         const label = document.createElement('span');
-        label.textContent = `${e.ext} (${e.count})`;
-        row.append(dot, label);
+        label.textContent = e.ext;
+        const count = document.createElement('span');
+        count.className = 'legend-count';
+        count.textContent = e.count.toLocaleString();
+        row.append(dot, label, count);
         legendEl.appendChild(row);
       }
     },
