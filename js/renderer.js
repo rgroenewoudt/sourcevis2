@@ -19,6 +19,7 @@ const CLUSTER_LABEL_MIN_PX = 18;
 // Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
 const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
 const AVATAR_PX = 22;
+const USER_FONT_PX = 11;
 const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
 const PULSE_GROW = 0.35;
 const USER_OUTLINE = 'rgba(11,14,20,0.85)';
@@ -225,15 +226,29 @@ export class Renderer {
     }
 
     // 6. Users: avatar + colored ring + name, constant screen size. The dark
-    //    outline keeps them readable on top of dots, beams and labels.
+    //    outline keeps them readable on top of dots, beams and labels. The most
+    //    recently active author is on top and wins when names overlap.
     ctx.lineJoin = 'round';
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.font = `${USER_FONT_PX}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    const shown = [];
     for (const u of sim.users.values()) {
       if (u.alpha < 0.02) continue;
       const [sx, sy] = cam.worldToScreen(userX(u), userY(u));
       if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
+      shown.push({ u, sx, sy, hasName: false });
+    }
+    shown.sort((a, b) => b.u.lastCommitWall - a.u.lastCommitWall);
+    const nameRects = [];
+    for (const e of shown) {
+      const w = ctx.measureText(e.u.name).width;
+      const x0 = e.sx - w / 2, y0 = e.sy + AVATAR_PX / 2 + 5;
+      const x1 = x0 + w, y1 = y0 + USER_FONT_PX;
+      e.hasName = !nameRects.some(r => x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1]);
+      if (e.hasName) nameRects.push([x0, y0, x1, y1]);
+    }
+    for (const { u, sx, sy, hasName } of shown.reverse()) {
       const half = AVATAR_PX / 2 * (1 + PULSE_GROW * u.pulse);
       const avatar = getAvatar(u.key, u.email, u.initials, u.color);
       ctx.globalAlpha = u.alpha;
@@ -247,11 +262,13 @@ export class Renderer {
       ctx.strokeStyle = u.color;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.strokeStyle = USER_OUTLINE;
-      ctx.lineWidth = 3;
-      ctx.strokeText(u.name, sx, sy + half + 5);
-      ctx.fillStyle = 'rgb(235,240,248)';
-      ctx.fillText(u.name, sx, sy + half + 5);
+      if (hasName) {
+        ctx.strokeStyle = USER_OUTLINE;
+        ctx.lineWidth = 3;
+        ctx.strokeText(u.name, sx, sy + half + 5);
+        ctx.fillStyle = 'rgb(235,240,248)';
+        ctx.fillText(u.name, sx, sy + half + 5);
+      }
       ctx.globalAlpha = 1;
     }
   }
