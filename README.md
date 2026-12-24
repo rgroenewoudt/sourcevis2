@@ -59,6 +59,13 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 - Dense commit bursts are capped at 50 commits per frame — playback stretches slightly instead of stuttering, so high speed multipliers on very dense histories are effectively throttled.
 - Tested with a 51k-commit / 496k-line log: parsing ~300 ms, backward seek ~0.5 s, layout ~1 ms/frame at 1,600 directories.
 
+## Deployment
+
+`.github/workflows/deploy.yml` deploys every push to `master` to the live demo. It needs these repository settings:
+
+- Secrets: `SSH_HOST`, `SSH_PORT`, `SSH_USERNAME`, `SSH_PRIVATE_KEY`
+- Variable: `DEPLOY_PATH`, the absolute path of the site on the server. It must end in `/sourcevis2` and be writable for the SSH user. Its contents are replaced on every deploy.
+
 ## Architecture
 
 | File | Responsibility |

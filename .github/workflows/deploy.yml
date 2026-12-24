@@ -1,0 +1,95 @@
+name: Deploy to Debian VM
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # The deploy step empties this directory, so only accept a path that is clearly this site.
+      - name: Check deploy path
+        env:
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          if ! [[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+/sourcevis2$ ]]; then
+            echo "::error::Repository variable DEPLOY_PATH must be an absolute path ending in /sourcevis2"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      # Cloudflare and browsers cache js/css for hours. A directory per commit prevents
+      # mixing cached and new ES modules.
+      - name: Prepare site
+        run: |
+          mkdir -p "site/$GITHUB_SHA"
+          cp -r js css "site/$GITHUB_SHA/"
+          cp favicon.svg site/
+          sed -e "s|href=\"css/|href=\"$GITHUB_SHA/css/|" \
+              -e "s|src=\"js/|src=\"$GITHUB_SHA/js/|" index.html > site/index.html
+          grep -q "$GITHUB_SHA/css/style.css" site/index.html
+          grep -q "$GITHUB_SHA/js/main.js" site/index.html
+
+      - name: Prepare staging dir on VM
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script: rm -rf "${{ vars.DEPLOY_PATH }}/.deploy-staging"
+
+      - name: Copy files to VM via SCP
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          source: site/*
+          target: ${{ vars.DEPLOY_PATH }}/.deploy-staging
+          strip_components: 1
+
+      - name: Replace site files
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script: |
+            set -e
+            site="${{ vars.DEPLOY_PATH }}"
+            staging="$site/.deploy-staging"
+            test -f "$staging/index.html"
+            find "$site" -mindepth 1 -maxdepth 1 ! -name .deploy-staging -exec rm -rf {} +
+            cp -a "$staging/." "$site/"
+            rm -rf "$staging"
+
+      # Runs on the VM, because Cloudflare can block requests from GitHub runners.
+      - name: Verify deployment
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script: |
+            set -e
+            url=https://groenewoudt.net/sourcevis2
+            curl -fsS --max-time 10 "$url/" | grep -q "${{ github.sha }}/js/main.js"
+            curl -fsS --max-time 10 -o /dev/null "$url/${{ github.sha }}/js/main.js"
+            echo "Deployment verified"
