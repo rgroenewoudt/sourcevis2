@@ -5,7 +5,7 @@ import { authorColor, initials, hashString } from './colors.js';
 
 export const USER_IDLE_S = 6.0;
 export const USER_FADE_S = 3.0;
-export const BEAM_S = 0.9;
+export const BEAM_S = 0.45;
 
 const APPROACH = 4.0;   // steering acceleration factor
 const HOVER_DIST = 55;  // users hover beside their target, not on top of it
