@@ -275,7 +275,7 @@ export class Sim {
         u.lastCommitWall = -Infinity;
       }
     }
-    for (const { layout } of [this, ...this.branchTrees.visible()]) layout.relaxAll(150);
+    for (const { layout } of [this, ...this.branchTrees.visible()]) layout.relaxAll(300);
     this.branchTrees.place(1);
   }
 

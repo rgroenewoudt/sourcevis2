@@ -44,7 +44,7 @@ This is why visuals look identical at any playback speed. Animated state stores 
 
 Backward seeks (and author-filter changes, via `setExcluded`'s forced rebuild) throw the tree away and silently replay commits from index 0. The `silent` flag threads through `applyCommit → tree.applyChange`: silent deletes remove immediately, no flash timestamps, no beams. Two things make the rebuild look continuous and stay fast:
 
-- position hints — old directory positions are passed into `new Tree(hints)` so the rebuilt tree starts near-solved, then `layout.relaxAll(150)` settles it synchronously;
+- position hints — old directory positions are passed into `new Tree(hints)` so the rebuilt tree starts near-solved, then `layout.relaxAll(300)` settles it synchronously;
 - everything is deterministic — directory seed angles use hash-based `spinPhase`, file slots are computed by insertion order. **No `Math.random()` anywhere**; adding randomness would break seek reproducibility.
 
 Forward seeks are the same silent replay without the rebuild.

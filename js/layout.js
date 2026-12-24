@@ -94,7 +94,7 @@ export class Layout {
     if (!b.settled) { b.vx += fx; b.vy += fy; }
   }
 
-  step(damping = DAMPING) {
+  step() {
     this.syncDirs();
     const dirs = this.dirs;
     this.computeSubtreeRadii(this.tree.root);
@@ -184,8 +184,8 @@ export class Layout {
         d.y += d.moveY;
         continue;
       }
-      d.vx *= damping;
-      d.vy *= damping;
+      d.vx *= DAMPING;
+      d.vy *= DAMPING;
       const speed = Math.sqrt((d.vx) * (d.vx) + (d.vy) * (d.vy));
       if (speed > MAX_SPEED) {
         d.vx *= MAX_SPEED / speed;
@@ -207,12 +207,12 @@ export class Layout {
   }
 
   /** Synchronous settling pass used after seeks — lands a near-final layout. */
-  relaxAll(iterations = 150) {
+  relaxAll(iterations = 300) {
     this.syncDirs();
     for (const d of this.dirs) {
       d.settled = false;
       d.settleCount = 0;
     }
-    for (let i = 0; i < iterations; i++) this.step(0.7);
+    for (let i = 0; i < iterations; i++) this.step();
   }
 }
