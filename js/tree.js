@@ -217,16 +217,21 @@ export class Tree {
     }
   }
 
-  /** Remove dying files whose death animation has finished. */
+  /**
+   * Remove dying files whose death animation has finished. Returns the dirs
+   * they were in, which may be pruned themselves.
+   */
   reap(wallNow, deathSeconds) {
-    if (this.dying.size === 0) return;
+    const dirs = new Set();
     for (const file of [...this.dying]) {
       if (wallNow - file.lastActionWall > deathSeconds) {
         // Reconstruct the full path from the node chain.
         const segs = [file.name];
         for (let d = file.dir; d && d.parent; d = d.parent) segs.unshift(d.name);
         this.removeFile(file, segs.join('/'));
+        dirs.add(file.dir);
       }
     }
+    return dirs;
   }
 }

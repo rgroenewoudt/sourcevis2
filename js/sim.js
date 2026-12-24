@@ -221,7 +221,7 @@ export class Sim {
       }
     }
     for (const { tree, layout, flying } of [this, ...this.branchTrees.onScreen()]) {
-      tree.reap(wallNow, FILE_DEATH_S);
+      for (const dir of tree.reap(wallNow, FILE_DEATH_S)) layout.wake(dir, wallNow);
       if (this.playing && !flying) {
         layout.step();
         if (wallNow < layout.boostUntil) layout.step(); // faster convergence after changes
