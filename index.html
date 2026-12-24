@@ -30,7 +30,10 @@
       <option value="4">4×</option>
       <option value="8">8×</option>
     </select>
-    <input id="seek" type="range" min="0" max="10000" value="0" title="Timeline">
+    <div id="timeline">
+      <input id="seek" type="range" min="0" max="10000" value="0" title="Timeline">
+      <div id="year-ticks"></div>
+    </div>
     <button id="btn-follow" class="active" title="Auto-follow the action (double-click the canvas also re-enables)">Follow</button>
     <button id="btn-authors" title="Show or skip specific authors">Authors</button>
     <button id="btn-load" title="Load another log">Load log…</button>

@@ -1,6 +1,8 @@
 // DOM layer: controls, HUD, legend, empty state, drag-drop, toasts.
 // Communicates upward only via the callbacks passed to initUI.
 
+const YEAR_LABEL_PX = 32; // minimum room for one year label on the timeline
+
 const GIT_COMMAND = 'git log --pretty=format:"%H|%P|%at|%an|%ae|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
 
 export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAuthorsChange }) {
@@ -15,6 +17,8 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
   const btnPlay = $('btn-play');
   const speedSelect = $('speed-select');
   const seek = $('seek');
+  const timeline = $('timeline');
+  const yearTicks = $('year-ticks');
   const btnFollow = $('btn-follow');
   const btnAuthors = $('btn-authors');
   const authorsPanel = $('authors-panel');
@@ -100,6 +104,41 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
   seek.addEventListener('input', () => onSeek(seek.valueAsNumber / 10000));
   seek.addEventListener('change', () => { seekDragging = false; onSeek(seek.valueAsNumber / 10000); });
 
+  // Year ticks: one per January 1st (local time, like the HUD date).
+  let timeRange = null; // {min, max} in unix seconds
+  function renderYearTicks() {
+    yearTicks.innerHTML = '';
+    if (!timeRange || timeRange.max <= timeRange.min) return;
+    const { min, max } = timeRange;
+    const span = max - min;
+    const firstYear = new Date(min * 1000).getFullYear() + 1;
+    const lastYear = new Date(max * 1000).getFullYear();
+    const yearPx = timeline.clientWidth * (365.25 * 86400) / span;
+    const labelStep = [1, 2, 5, 10, 20, 50].find(s => s * yearPx >= YEAR_LABEL_PX) ?? 100;
+    for (let year = firstYear; year <= lastYear; year++) {
+      const fraction = (new Date(year, 0, 1).getTime() / 1000 - min) / span;
+      const tick = document.createElement('button');
+      tick.title = `Jump to ${year}`;
+      tick.tabIndex = -1; // the slider itself is the keyboard control
+      tick.style.left = `${fraction * 100}%`;
+      tick.style.width = `${Math.min(yearPx, YEAR_LABEL_PX)}px`;
+      if (year % labelStep === 0) tick.textContent = year;
+      // Keep focus off the tick, so Space still toggles play/pause.
+      tick.addEventListener('mousedown', (e) => e.preventDefault());
+      tick.addEventListener('click', () => {
+        seek.valueAsNumber = Math.round(fraction * 10000);
+        onSeek(fraction);
+      });
+      yearTicks.appendChild(tick);
+    }
+  }
+  let timelineWidth = 0;
+  new ResizeObserver(() => {
+    if (timeline.clientWidth === timelineWidth) return;
+    timelineWidth = timeline.clientWidth;
+    renderYearTicks();
+  }).observe(timeline);
+
   let toastTimer = null;
   function toast(msg, ms = 3500) {
     toastEl.textContent = msg;
@@ -154,6 +193,11 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onAutho
     },
     setSeek(fraction) {
       if (!seekDragging) seek.valueAsNumber = Math.round(fraction * 10000);
+    },
+    /** min/max: unix seconds of the first and last commit. */
+    setTimeRange(min, max) {
+      timeRange = { min, max };
+      renderYearTicks();
     },
     isSeekDragging: () => seekDragging,
     setPlaying(playing) {

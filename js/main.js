@@ -33,7 +33,8 @@ const ui = initUI({
     if (!sim) return;
     clearTimeout(seekTimer);
     seekTimer = setTimeout(() => {
-      const t = sim.minTime + fraction * (sim.maxTime - sim.minTime);
+      // Whole seconds: float error must not land a year tick on December 31st.
+      const t = Math.round(sim.minTime + fraction * (sim.maxTime - sim.minTime));
       sim.seek(t);
     }, SEEK_DEBOUNCE_MS);
   },
@@ -76,6 +77,7 @@ async function loadFile(file) {
     ui.setAuthors([...authorMap.values()].sort((a, b) => b.count - a.count));
     camera.follow();
     ui.showEmptyState(false);
+    ui.setTimeRange(sim.minTime, sim.maxTime);
     ui.setPlaying(true);
     ui.setFollowMode(true);
     if (parsed.skippedLines > 0) {
