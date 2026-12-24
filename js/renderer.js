@@ -20,6 +20,7 @@ const CLUSTER_LABEL_MIN_PX = 18;
 const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
 const AVATAR_PX = 22;
 const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
+const PULSE_GROW = 0.35;
 const USER_OUTLINE = 'rgba(11,14,20,0.85)';
 const BEAM_ALPHA = 0.7;
 
@@ -229,18 +230,18 @@ export class Renderer {
     ctx.font = '11px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const half = AVATAR_PX / 2;
     for (const u of sim.users.values()) {
       if (u.alpha < 0.02) continue;
       const [sx, sy] = cam.worldToScreen(userX(u), userY(u));
       if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
+      const half = AVATAR_PX / 2 * (1 + PULSE_GROW * u.pulse);
       const avatar = getAvatar(u.key, u.email, u.initials, u.color);
       ctx.globalAlpha = u.alpha;
       ctx.beginPath();
       ctx.arc(sx, sy, half + 4, 0, TAU);
       ctx.fillStyle = USER_OUTLINE;
       ctx.fill();
-      ctx.drawImage(avatar, sx - half, sy - half, AVATAR_PX, AVATAR_PX);
+      ctx.drawImage(avatar, sx - half, sy - half, half * 2, half * 2);
       ctx.beginPath();
       ctx.arc(sx, sy, half + 1, 0, TAU);
       ctx.strokeStyle = u.color;

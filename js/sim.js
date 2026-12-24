@@ -8,7 +8,7 @@ import { Tree, FILE_RING_BASE, FILE_RING_STEP } from './tree.js';
 import { Layout } from './layout.js';
 import { placeNewDirs } from './placement.js';
 import { BranchTrees } from './branchtrees.js';
-import { UserEntity, Beam, updateUsers, expireBeams, USER_IDLE_S } from './users.js';
+import { UserEntity, Beam, updateUsers, expireBeams, idleAlpha, USER_IDLE_S } from './users.js';
 
 export const FILE_FLASH_S = 1.0;
 export const FILE_DEATH_S = 2.5;
@@ -275,9 +275,10 @@ export class Sim {
     // stays hidden until their next commit.
     const rate = this.rate();
     for (const u of this.users.values()) {
+      u.pulse = 0;
       const elapsedSim = targetTime - u.lastCommitSimTime;
       if (u.hasPosition && elapsedSim >= 0 && elapsedSim <= rate * USER_IDLE_S) {
-        u.alpha = 1;
+        u.alpha = idleAlpha(elapsedSim / rate);
         u.lastCommitWall = wallNow - elapsedSim / rate;
         u.x = u.targetX;
         u.y = u.targetY;

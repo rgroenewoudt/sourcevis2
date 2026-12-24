@@ -4,6 +4,10 @@
 import { authorColor, initials, hashString } from './colors.js';
 
 export const USER_IDLE_S = 6.0;
+const USER_ACTIVE_S = 2.0;
+const USER_IDLE_ALPHA = 0.5;
+const PULSE_S = 0.25;     // how long an author stays enlarged after a commit
+const PULSE_RATE = 12;
 export const USER_FADE_S = 3.0;
 export const BEAM_S = 0.45;
 
@@ -30,6 +34,7 @@ export class UserEntity {
     this.targetY = 0;
     this.hasPosition = false;
     this.alpha = 0;
+    this.pulse = 0; // 0..1, enlarges the avatar right after a commit
     this.lastCommitWall = -Infinity;
     this.lastCommitSimTime = -Infinity;
   }
@@ -54,15 +59,24 @@ export class Beam {
   }
 }
 
+/** Opacity an author moves to after `idle` seconds without a commit. */
+export function idleAlpha(idle) {
+  if (idle < USER_ACTIVE_S) return 1;
+  return idle <= USER_IDLE_S ? USER_IDLE_ALPHA : 0;
+}
+
 export function updateUsers(users, wallNow, dt) {
   const damping = DAMPING ** (dt * 60);
+  const pulseStep = 1 - Math.exp(-PULSE_RATE * dt);
   for (const u of users.values()) {
     const idle = wallNow - u.lastCommitWall;
-    if (idle < USER_IDLE_S) {
-      u.alpha = Math.min(1, u.alpha + dt * 4);
+    const target = idleAlpha(idle);
+    if (u.alpha < target) {
+      u.alpha = Math.min(target, u.alpha + dt * 4);
     } else {
-      u.alpha = Math.max(0, u.alpha - dt / USER_FADE_S);
+      u.alpha = Math.max(target, u.alpha - dt / USER_FADE_S);
     }
+    u.pulse += ((idle < PULSE_S ? 1 : 0) - u.pulse) * pulseStep;
     if (u.alpha <= 0) continue;
     u.vx += (u.targetX - u.x) * APPROACH * dt;
     u.vy += (u.targetY - u.y) * APPROACH * dt;
