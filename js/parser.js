@@ -8,7 +8,7 @@
 //    The short header `%at|%an|%ae` also works, but has no branch info.
 //
 // 2. "gource" — Gource's custom log format:
-//      timestamp|username|A/M/D|/path/to/file
+//      timestamp|username|A/M/D|/path/to/file[|colour]
 //
 // Parsing is tolerant: CRLF stripped, unrecognized lines counted and skipped,
 // commits with no file lines (merges) accepted. Chunked so huge logs never
@@ -26,7 +26,7 @@ const GRAPH_HEADER_PLAIN_EMAIL_RE = /^([0-9a-f]{40,64})\|([0-9a-f ]*)\|(\d+)\|([
 const STATUS_RE = /^([AMDT])\t(.+)$/;
 const RENAME_RE = /^R\d*\t([^\t]+)\t(.+)$/;
 const COPY_RE = /^C\d*\t[^\t]+\t(.+)$/;
-const GOURCE_RE = /^(\d+)\|([^|]*)\|([AMD])\|(.+)$/;
+const GOURCE_RE = /^(\d+)\|([^|]*)\|([AMD])\|(.+?)(?:\|#?[0-9A-Fa-f]{6})?$/;
 
 /** Unquote git's C-style quoted paths ("with \t, \", \\ and \NNN octal escapes). */
 export function unquoteGitPath(path) {
