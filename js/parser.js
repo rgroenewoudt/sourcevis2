@@ -19,8 +19,10 @@ import { assignBranches } from './branches.js';
 const CHUNK_LINES = 20000;
 
 const GIT_HEADER_RE = /^(\d{6,})\|(.*)\|([^|]*)$/;      // ts | name (may contain |) | email
-// hash | parents | ts | name | email | subject (may contain |)
-const GRAPH_HEADER_RE = /^([0-9a-f]{40,64})\|([0-9a-f ]*)\|(\d+)\|([^|]*)\|([^|]*)\|(.*)$/;
+// hash | parents | ts | name (may contain |) | email | subject (may contain |)
+const GRAPH_HEADER_RE = /^([0-9a-f]{40,64})\|([0-9a-f ]*)\|(\d+)\|(.*?)\|([^|\s]*@[^|\s]*|)\|(.*)$/;
+// Same, for an email without @. The name cannot contain | here.
+const GRAPH_HEADER_PLAIN_EMAIL_RE = /^([0-9a-f]{40,64})\|([0-9a-f ]*)\|(\d+)\|([^|]*)\|([^|]*)\|(.*)$/;
 const STATUS_RE = /^([AMDT])\t(.+)$/;
 const RENAME_RE = /^R\d*\t([^\t]+)\t(.+)$/;
 const COPY_RE = /^C\d*\t[^\t]+\t(.+)$/;
@@ -156,7 +158,7 @@ export async function parseLog(text, onProgress) {
       }
 
       // git format
-      const g = GRAPH_HEADER_RE.exec(line);
+      const g = GRAPH_HEADER_RE.exec(line) ?? GRAPH_HEADER_PLAIN_EMAIL_RE.exec(line);
       if (g) {
         current = {
           time: parseInt(g[3], 10),
