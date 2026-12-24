@@ -133,7 +133,11 @@ export class Sim {
     let branch = commit.branch ?? null;
     while (branch?.pull) branch = branch.parent;
     const target = branch ? this.branchTrees.entry(branch) : this;
-    if (!target) return false; // branch already merged (clock skew)
+    if (!target) {
+      // Branch already merged (clock skew): its merge brought in this work too.
+      for (const b of commit.merged) this.branchTrees.close(b);
+      return false;
+    }
 
     if (branch && !isExcluded && this.excluded.size > 0) {
       for (const change of commit.changes) target.touched.add(change.path);
