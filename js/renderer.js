@@ -30,7 +30,9 @@ const USER_FONT_PX = 11;
 const MIN_HOVER_PX = 40; // authors stay this far from their target when zoomed out
 const PULSE_GROW = 0.35;
 const TEXT_OUTLINE = 'rgba(11,14,20,0.85)';
-const BEAM_ALPHA = 0.7;
+const BEAM_ALPHA = 0.75;
+const BEAM_BEND = 0.12; // sideways bend as a fraction of the beam length
+const BEAM_MAX_PX = 5;
 
 /** Name of a dir including the dirs it is folded into, like `src/app/api`. */
 function chainName(dir) {
@@ -112,8 +114,8 @@ export class Renderer {
     const userX = (u) => u.x + u.offsetX * hover;
     const userY = (u) => u.y + u.offsetY * hover;
 
-    // 2. Beams (few at a time; drawn per beam, author color + age alpha).
-    ctx.lineWidth = 1.0 / s;
+    // 2. Beams: a curve in the author color per touched dir, wider for more
+    //    files, faint at the author and fading with age.
     ctx.lineCap = 'round';
     for (const b of sim.beams) {
       const age = wallNow - b.bornWall;
@@ -122,19 +124,28 @@ export class Renderer {
       const grow = Math.min(1, p / 0.3);
       const ux = userX(b.user);
       const uy = userY(b.user);
-      const ex = ux + (b.file.x - ux) * grow;
-      const ey = uy + (b.file.y - uy) * grow;
+      const dx = b.dir.x - ux, dy = b.dir.y - uy;
+      // First `grow` part of the quadratic curve from the author to the dir.
+      const cx = ux + (dx / 2 - dy * BEAM_BEND) * grow;
+      const cy = uy + (dy / 2 + dx * BEAM_BEND) * grow;
+      const side = 2 * BEAM_BEND * grow * (1 - grow);
+      const ex = ux + dx * grow - dy * side;
+      const ey = uy + dy * grow + dx * side;
+      const gradient = ctx.createLinearGradient(ux, uy, ex, ey);
+      gradient.addColorStop(0, b.user.beamTailColor);
+      gradient.addColorStop(1, b.user.color);
       ctx.globalAlpha = BEAM_ALPHA * (p < 0.3 ? 1 : 1 - (p - 0.3) / 0.7);
-      ctx.strokeStyle = b.user.color;
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = Math.min(BEAM_MAX_PX, 1 + Math.log2(b.fileCount)) / s;
       ctx.beginPath();
       ctx.moveTo(ux, uy);
-      ctx.lineTo(ex, ey);
+      ctx.quadraticCurveTo(cx, cy, ex, ey);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
     // 3. File dots, bucketed by fillStyle. Also updates cached file world
-    //    positions (used by beams next frame).
+    //    positions.
     const dotR = Math.max(3, 1.4 / s);
     const buckets = new Map(); // fillStyle -> [x, y, ...]
     const pushDot = (style, x, y) => {

@@ -168,6 +168,7 @@ export class Sim {
     if (user) user.lastCommitSimTime = commit.time;
 
     const files = [];
+    const beams = new Map(); // dir -> beam
     for (const change of changes) {
       if (branch && !silent && change.action === 'D' && !tree.pathMap.has(change.path)) {
         // The branch deletes a file it never touched: show it, then let it die.
@@ -186,9 +187,12 @@ export class Sim {
         file.lastActionWall = flight.arriveWall;
         if (isNew) file.arriveWall = flight.arriveWall;
       } else if (!silent && user) {
-        this.beams.push(new Beam(user, file, wallNow));
+        let beam = beams.get(file.dir);
+        if (!beam) beams.set(file.dir, beam = new Beam(user, file.dir, wallNow));
+        beam.fileCount++;
       }
     }
+    this.beams.push(...beams.values());
     placeNewDirs(tree);
     if (!user) return true;
     let cx = 0, cy = 0;

@@ -47,6 +47,11 @@ export function authorColor(rank) {
   return `oklch(${lightness} 0.14 ${hue.toFixed(1)})`;
 }
 
+/** `color` must be an oklch() color without alpha, as made by authorColor(). */
+export function withAlpha(color, alpha) {
+  return color.replace(')', ` / ${alpha})`);
+}
+
 export function initials(name) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';

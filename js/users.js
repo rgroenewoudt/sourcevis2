@@ -1,7 +1,7 @@
 // Author entities and change beams. Movement and fading are wall-clock
 // driven so they look the same at every playback speed.
 
-import { initials, hashString } from './colors.js';
+import { initials, hashString, withAlpha } from './colors.js';
 
 export const USER_IDLE_S = 6.0;
 const USER_ACTIVE_S = 2.0;
@@ -21,6 +21,7 @@ export class UserEntity {
     this.name = name;
     this.email = email;
     this.color = color;
+    this.beamTailColor = withAlpha(color, 0.1);
     this.initials = initials(name);
     // Stable per-user hover offset so simultaneous authors don't stack.
     const a = (hashString(key) % 628) / 100;
@@ -51,10 +52,12 @@ export class UserEntity {
   }
 }
 
+/** One beam per directory a commit touches, whatever the number of files. */
 export class Beam {
-  constructor(user, file, bornWall) {
+  constructor(user, dir, bornWall) {
     this.user = user;
-    this.file = file;
+    this.dir = dir;
+    this.fileCount = 0;
     this.bornWall = bornWall;
   }
 }
