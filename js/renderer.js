@@ -18,7 +18,8 @@ const DIR_LABEL_MIN_PX = 3;
 const CLUSTER_LABEL_MIN_PX = 18;
 // Font size by directory depth; index 0 is a branch root, deeper dirs use the last.
 const DIR_FONT_PX = [11, 16, 13, 11, 10, 9];
-const AVATAR_PX = 15;
+const AVATAR_PX = 22;
+const USER_OUTLINE = 'rgba(11,14,20,0.85)';
 const BEAM_ALPHA = 0.7;
 
 export class Renderer {
@@ -77,7 +78,7 @@ export class Renderer {
     ctx.lineWidth = 1.2 / s;
     ctx.stroke();
 
-    // 2. Beams (few at a time; drawn per beam, solid color + age alpha).
+    // 2. Beams (few at a time; drawn per beam, author color + age alpha).
     ctx.lineWidth = 1.0 / s;
     ctx.lineCap = 'round';
     for (const b of sim.beams) {
@@ -88,7 +89,7 @@ export class Renderer {
       const ex = b.user.x + (b.file.x - b.user.x) * grow;
       const ey = b.user.y + (b.file.y - b.user.y) * grow;
       ctx.globalAlpha = BEAM_ALPHA * (p < 0.3 ? 1 : 1 - (p - 0.3) / 0.7);
-      ctx.strokeStyle = b.color;
+      ctx.strokeStyle = b.user.color;
       ctx.beginPath();
       ctx.moveTo(b.user.x, b.user.y);
       ctx.lineTo(ex, ey);
@@ -214,8 +215,10 @@ export class Renderer {
       ctx.fillText(d.name, sx, y1);
     }
 
-    // 6. Users: avatar + colored ring + name, constant screen size.
-    ctx.font = '9px system-ui, sans-serif';
+    // 6. Users: avatar + colored ring + name, constant screen size. The dark
+    //    outline keeps them readable on top of dots, beams and labels.
+    ctx.lineJoin = 'round';
+    ctx.font = '11px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const half = AVATAR_PX / 2;
@@ -225,14 +228,21 @@ export class Renderer {
       if (sx < -60 || sx > cam.viewW + 60 || sy < -60 || sy > cam.viewH + 60) continue;
       const avatar = getAvatar(u.key, u.email, u.initials, u.color);
       ctx.globalAlpha = u.alpha;
+      ctx.beginPath();
+      ctx.arc(sx, sy, half + 4, 0, TAU);
+      ctx.fillStyle = USER_OUTLINE;
+      ctx.fill();
       ctx.drawImage(avatar, sx - half, sy - half, AVATAR_PX, AVATAR_PX);
       ctx.beginPath();
       ctx.arc(sx, sy, half + 1, 0, TAU);
       ctx.strokeStyle = u.color;
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = 'rgba(235,240,248,0.9)';
-      ctx.fillText(u.name, sx, sy + half + 3);
+      ctx.strokeStyle = USER_OUTLINE;
+      ctx.lineWidth = 3;
+      ctx.strokeText(u.name, sx, sy + half + 5);
+      ctx.fillStyle = 'rgb(235,240,248)';
+      ctx.fillText(u.name, sx, sy + half + 5);
       ctx.globalAlpha = 1;
     }
   }

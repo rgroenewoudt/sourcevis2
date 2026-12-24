@@ -9,7 +9,6 @@ import { Layout } from './layout.js';
 import { placeNewDirs } from './placement.js';
 import { BranchTrees } from './branchtrees.js';
 import { UserEntity, Beam, updateUsers, expireBeams, USER_IDLE_S } from './users.js';
-import { extColor } from './colors.js';
 
 export const FILE_FLASH_S = 1.0;
 export const FILE_DEATH_S = 2.5;
@@ -173,7 +172,7 @@ export class Sim {
         file.lastActionWall = flight.arriveWall;
         if (isNew) file.arriveWall = flight.arriveWall;
       } else if (!silent && user) {
-        this.beams.push(new Beam(user, file, extColor(file.ext), wallNow));
+        this.beams.push(new Beam(user, file, wallNow));
       }
     }
     placeNewDirs(tree);

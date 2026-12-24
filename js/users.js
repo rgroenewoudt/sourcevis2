@@ -47,10 +47,9 @@ export class UserEntity {
 }
 
 export class Beam {
-  constructor(user, file, color, bornWall) {
+  constructor(user, file, bornWall) {
     this.user = user;
     this.file = file;
-    this.color = color;
     this.bornWall = bornWall;
   }
 }
