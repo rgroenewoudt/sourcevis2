@@ -9,9 +9,9 @@
 //  - global pass: a uniform spatial hash grid over own file-ring radii,
 //    catching unrelated subtrees that drift into each other.
 
-const SPRING_K = 6.0;
-const SIBLING_PUSH = 8.0;
-const GLOBAL_PUSH = 4.0;
+const SPRING_K = 24.0;
+const SIBLING_PUSH = 32.0;
+const GLOBAL_PUSH = 16.0;
 const DIR_PADDING = 12;
 const CLUSTER = 0.3; // fraction of subtree extent kept in the spring rest length
 const DAMPING = 0.85;
