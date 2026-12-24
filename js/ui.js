@@ -2,6 +2,9 @@
 // Communicates upward only via the callbacks passed to initUI.
 
 const TOOLTIP_GAP = 14; // distance from the pointer
+const WEEK_S = 7 * 86400;
+const ACTIVITY_BAR_PX = 3; // minimum width of a bar, including the gap
+const ACTIVITY_COLOR = 'rgba(110,168,255,0.55)';
 const YEAR_LABEL_PX = 32; // minimum room for one year label on the timeline
 
 const GIT_COMMAND = 'git log --since=5.years --pretty=format:"%H|%P|%at|%aN|%aE|%s" --name-status --diff-merges=first-parent --reverse > gitlog.txt';
@@ -19,6 +22,7 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
   const speedSelect = $('speed-select');
   const seek = $('seek');
   const timeline = $('timeline');
+  const activity = $('activity');
   const yearTicks = $('year-ticks');
   const btnFollow = $('btn-follow');
   const showBranches = $('show-branches');
@@ -143,11 +147,52 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
       yearTicks.appendChild(tick);
     }
   }
+  // Histogram of commits over time: one bar per week, or per few weeks when
+  // there is no room for that.
+  let commitTimes = []; // unix seconds, ascending
+  let activityBars = { seconds: 1, counts: [] };
+  function renderActivity() {
+    const dpr = window.devicePixelRatio || 1;
+    const width = activity.clientWidth, height = activity.clientHeight;
+    activity.width = Math.round(width * dpr);
+    activity.height = Math.round(height * dpr);
+    activityBars = { seconds: 1, counts: [] };
+    if (!timeRange || timeRange.max <= timeRange.min || width <= 0) return;
+    const { min, max } = timeRange;
+    const weekPx = width * WEEK_S / (max - min);
+    const seconds = WEEK_S * Math.ceil(ACTIVITY_BAR_PX / weekPx);
+    const counts = new Array(Math.floor((max - min) / seconds) + 1).fill(0);
+    for (const time of commitTimes) counts[Math.floor((time - min) / seconds)]++;
+    activityBars = { seconds, counts };
+
+    const highest = counts.reduce((a, b) => Math.max(a, b), 1);
+    const barPx = width * seconds / (max - min);
+    const ctx = activity.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = ACTIVITY_COLOR;
+    counts.forEach((count, i) => {
+      if (count === 0) return;
+      const h = Math.max(1, count / highest * height);
+      ctx.fillRect(i * barPx, height - h, Math.min(barPx, width - i * barPx) - 1, h);
+    });
+  }
+  timeline.addEventListener('pointermove', (e) => {
+    const { left, width } = activity.getBoundingClientRect();
+    const fraction = (e.clientX - left) / width;
+    const { seconds, counts } = activityBars;
+    if (!timeRange || fraction < 0 || fraction > 1 || counts.length === 0) return;
+    const bar = Math.min(counts.length - 1, Math.floor(fraction * (timeRange.max - timeRange.min) / seconds));
+    const start = dateFmt.format(new Date((timeRange.min + bar * seconds) * 1000));
+    const weeks = seconds / WEEK_S;
+    seek.title = `${counts[bar].toLocaleString()} commits in the ${weeks > 1 ? `${weeks} weeks` : 'week'} from ${start}`;
+  });
+
   let timelineWidth = 0;
   new ResizeObserver(() => {
     if (timeline.clientWidth === timelineWidth) return;
     timelineWidth = timeline.clientWidth;
     renderYearTicks();
+    renderActivity();
   }).observe(timeline);
 
   let toastTimer = null;
@@ -233,10 +278,12 @@ export function initUI({ onFile, onPlayPause, onSpeed, onSeek, onFollow, onShowB
     setSeek(fraction) {
       if (!seekDragging) seek.valueAsNumber = Math.round(fraction * 10000);
     },
-    /** min/max: unix seconds of the first and last commit. */
-    setTimeRange(min, max) {
-      timeRange = { min, max };
+    /** times: unix seconds of all commits, ascending. */
+    setCommitTimes(times) {
+      commitTimes = times;
+      timeRange = { min: times[0], max: times[times.length - 1] };
       renderYearTicks();
+      renderActivity();
     },
     isSeekDragging: () => seekDragging,
     setPlaying(playing) {

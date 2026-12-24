@@ -82,7 +82,7 @@ async function loadFile(file) {
     ui.setAuthors([...authorMap.values()].sort((a, b) => b.count - a.count));
     camera.follow();
     ui.showEmptyState(false);
-    ui.setTimeRange(sim.minTime, sim.maxTime);
+    ui.setCommitTimes(parsed.commits.map(c => c.time));
     ui.setPlaying(true);
     ui.setFollowMode(true);
     if (parsed.skippedLines > 0) {

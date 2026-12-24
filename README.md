@@ -42,7 +42,7 @@ Gource's own custom log format (`timestamp|user|A/M/D|/path`) is also accepted (
 
 - **Play/pause** button or Space bar
 - **Speed** 0.25×–8× (the full history targets ~8 minutes at 1×)
-- **Timeline** slider seeks anywhere in the history (backward seeks rebuild deterministically); click a year tick to jump to that year
+- **Timeline** slider seeks anywhere in the history (backward seeks rebuild deterministically); click a year tick to jump to that year. The bars above it show the number of commits per week
 - **Mouse wheel** zooms, **drag** pans — this switches the camera to manual; click **Follow** (or double-click the canvas) to return to auto-follow
 - **Hover** a file, directory or label to see its full path or name; files also show the last author, date and commit subject
 - **Authors** opens a panel listing every author by commit count; unchecking an author skips their commits entirely — the tree is rebuilt at the current position as if those commits never existed (handy for hiding bots and build-service accounts). Authors are identified by email, so the same person may appear once per email address they committed with.
